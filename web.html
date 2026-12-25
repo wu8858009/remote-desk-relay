@@ -36,6 +36,9 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
 #cv{position:absolute;left:0;top:0;transform-origin:0 0}
 #ptr{position:absolute;width:20px;height:20px;left:0;top:0;pointer-events:none}
 #note{position:absolute;left:50%;top:16px;transform:translateX(-50%);max-width:92%;background:#fff;color:var(--ink);padding:8px 14px;border-radius:8px;font-size:14px;white-space:pre-line}
+#qBox{position:absolute;left:8px;right:8px;bottom:8px;max-width:420px;margin:auto;background:#fff;color:var(--ink);border-radius:12px;padding:12px;z-index:3;touch-action:auto}
+.qr{display:flex;gap:6px;margin-bottom:8px}.qr button{flex:1;min-width:0;height:52px;border:1px solid #8b98a4;border-radius:8px;background:#fff;font-size:15px;line-height:1.25;padding:0 4px}.qr small{display:block;font-size:12px;color:var(--muted)}
+.qr button.on{background:var(--accent);border-color:var(--accent);color:#fff}.qr button.on small{color:#d3e8ef}#qInfo{margin:0;font-size:13px;color:var(--muted);text-align:center}
 .bar{display:flex;gap:6px;padding:6px 8px;background:#222a32;overflow-x:auto;scrollbar-width:none}
 #tools{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
 .bar button{flex:0 0 auto;min-width:46px;height:42px;padding:0 12px;border:1px solid #48545f;border-radius:8px;background:#303a44;color:#f1f5f8;font-size:15px}
@@ -68,10 +71,11 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
  <div id="view" tabindex="0" aria-label="遠端畫面"><canvas id="cv" width="1" height="1"></canvas>
   <svg id="ptr" viewBox="0 0 20 20" hidden><path d="M2 1l0 15 4-4 3 7 3-1-3-7 6 0z" fill="#fff" stroke="#000" stroke-width="1.2"/></svg>
   <div id="note" role="status" hidden></div>
+  <div id="qBox" hidden><div class="qr" id="qRes"></div><div class="qr" id="qMode"></div><p id="qInfo"></p></div>
   <textarea id="kb" aria-label="鍵盤輸入" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea></div>
  <div class="bar" id="keys" hidden></div>
  <div class="bar" id="tools">
-  <button id="bKb">鍵盤</button><button id="bExt">延伸螢幕</button><button id="bMode">觸控板</button><button id="bRight">右鍵</button>
+  <button id="bKb">鍵盤</button><button id="bExt">延伸螢幕</button><button id="bQ">畫質</button><button id="bMode">觸控板</button><button id="bRight">右鍵</button>
   <button id="bFit">全圖</button><button id="bMon" hidden>螢幕 1</button><button id="bSnd">聲音</button>
   <button id="bPaste">貼上文字</button><button id="bCtl" hidden>取得操作</button><button id="bEnd" class="stop">中斷</button>
  </div>
@@ -238,15 +242,15 @@ class Link{
   if(!k||r.proof!==hex(C.hmac(k[3],te.encode("server"))))throw Error("無法確認電腦身分，已中止連線");this.ks=k[0];this.kr=k[1];return h}
  send(o){if(this.done)return;const m=te.encode(JSON.stringify(o)),b=new Uint8Array(m.length+1);b[0]=74;b.set(m,1);this.raw(C.seal(this.ks,this.tx++,b))}
  async loop(on){try{for(;;){const p=C.open(this.kr,this.rx++,await this.pkt());let k=p[0],d=p.subarray(1);if(k===74){d=JSON.parse(td.decode(d));if(d.t==="ping"){this.send({t:"pong",ts:d.ts});continue}
-   if(d.t==="pong")continue;if(d.t==="bye"){this.end(d.why||"連線已結束");return}}on(k,d)}}catch(e){this.end(e.message,true)}}
+   if(d.t==="pong"){stat.ms=performance.now()-d.ts;continue}if(d.t==="bye"){this.end(d.why||"連線已結束");return}}on(k,d)}}catch(e){this.end(e.message,true)}}
  end(why,lost){if(this.done)return;this.done=true;try{this.w.close()}catch{}if(this.want){this.want.no(Error(why))}if(this.onend)this.onend(why,lost)}
 }
 async function connect(re,key){err("");busy(true);if(key)note2("連線中…");$("go").disabled=true;$("go").textContent="連線中…";const L=new Link(),name=$("nm").value.trim()||"瀏覽器";
  try{if(!re){if(!key&&!$("pw").value.trim())throw Error("請輸入密碼");lastPw=key||$("pw").value;token=""}
   await L.open();const h=await L.hello(lastPw,name);store.set("nm",name);if(!DIRECT){store.set("code",$("code").value);rkForm(false)}
   let dev=store.get("dev"+h.id);if(!dev){dev=hex(rnd(32));store.set("dev"+h.id,dev)}
-  S={L,perms:{},me:false,mons:[],mon:0,cw:0,ch:0,name:h.name,id:h.id,q:Promise.resolve(),live:false};L.onend=ended;L.loop(message);L.send({t:"request",token,dev,kind:"web",mem:true});
-  S.ping=setInterval(()=>L.send({t:"ping",ts:0}),3000);if(!key)$("go").textContent="等待電腦按「允許」…";return true
+  S={L,perms:{},me:false,mons:[],mon:0,cw:0,ch:0,name:h.name,id:h.id,q:Promise.resolve(),live:false};L.onend=ended;L.loop(message);L.send({t:"request",token,dev,kind:"web",mem:true,h264:VID});
+  S.ping=setInterval(()=>L.send({t:"ping",ts:performance.now()}),3000);if(!key)$("go").textContent="等待電腦按「允許」…";return true
  }catch(e){L.done=true;try{L.w.close()}catch{}busy(false);if(!re){err(e.message);if(!DIRECT&&e.message.includes("金鑰不正確")){$("byPw").hidden=false;rkForm(true)}}$("go").disabled=false;$("go").textContent="連線";return false}}
 $("f").onsubmit=e=>{e.preventDefault();initAudio();connect()};
 /* 掃 QR 碼進來：密碼在網址 # 後面（不會送到伺服器），直接連線 */
@@ -256,17 +260,19 @@ addEventListener("load",async()=>{drawPcs();if(!frag.get("p"))return;
  $("byPw").hidden=false;$("pw").value=frag.get("p");await connect();if($("err").textContent.includes("密碼不正確")){$("pw").value="";err("這個 QR 碼已經過期，請重新掃描電腦上的 QR 碼")}});
 async function ended(why,lost){busy(false);const was=S&&S.live;clearInterval(S&&S.ping);$("go").disabled=false;$("go").textContent="連線";
  if(was&&lost){for(let i=1;i<=8;i++){note(`網路中斷，正在重新連線…（第 ${i} 次）`);await new Promise(r=>setTimeout(r,2000));if(await connect(true))return}}
- extOn=false;$("bExt").classList.remove("on");$("desk").hidden=true;$("login").hidden=false;$("pw").value="";drawPcs();err(why||"連線已結束")}
+ extOn=false;$("bExt").classList.remove("on");$("qBox").hidden=true;$("bQ").classList.remove("on");$("desk").hidden=true;$("login").hidden=false;$("pw").value="";drawPcs();err(why||"連線已結束")}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S&&S.live&&S.L.w.readyState>1)S.L.end("連線中斷",true)});
 
 /* ===== 收訊息、畫面 ===== */
 const cv=$("cv"),g=cv.getContext("2d",{alpha:false});
 function message(k,d){
+ if(k===70||k===86){stat.n++;stat.b+=d.length}
+ if(k===86){const b=d.slice();S.q=S.q.then(()=>video(b)).catch(vidOff);return}
  if(k===70){const b=d.slice();S.q=S.q.then(()=>frame(b)).catch(()=>{});return}
  if(k===65){play(d);return}
  if(k!==74)return;
  if(d.t==="start"){token=d.token;busy(false);if(d.key){lastPw=d.key;pcs=[{id:S.id,name:S.name,key:d.key},...pcs.filter(p=>p.id!==S.id)].slice(0,12);savePcs()}S.live=true;S.perms=d.perms;S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
-  $("go").textContent="連線";$("go").disabled=false;note(d.perms.input?"已連線到 "+S.name:"對方只開放觀看",2500);sndOn&&S.L.send({t:"audio",on:true});S.ext=-1;$("bExt").hidden=!d.perms.input||!("can_ext"in d);mons();fit();if(extOn)setTimeout(()=>extSend(true),600)}
+  $("go").textContent="連線";$("go").disabled=false;note(d.perms.input?"已連線到 "+S.name:"對方只開放觀看",2500);sndOn&&S.L.send({t:"audio",on:true});qSet(!!d.can_scale);S.ext=-1;$("bExt").hidden=!d.perms.input||!("can_ext"in d);mons();fit();if(extOn)setTimeout(()=>extSend(true),600)}
  else if(d.t==="waiting"){if(!$("saved").hidden)err("等待電腦按「允許」…")}
  else if(d.t==="monitors"){S.mons=d.list;S.mon=d.mon;S.ext="ext"in d?d.ext:-1;mons()}
  else if(d.t==="ext"){const was=extOn;extOn=d.on;$("bExt").classList.toggle("on",extOn);if(d.err)note(d.err,8000);
@@ -279,6 +285,26 @@ let movedAt=0;const mine=()=>performance.now()-movedAt<400;
 async function frame(b){const v=new DataView(b.buffer),id=v.getUint32(0),w=v.getUint16(4),h=v.getUint16(6),n=v.getUint16(8);let p=10;const jobs=[];
  for(let i=0;i<n;i++){const x=v.getUint16(p),y=v.getUint16(p+2),l=v.getUint32(p+8);p+=12;jobs.push(createImageBitmap(new Blob([b.subarray(p,p+l)],{type:"image/jpeg"})).then(m=>[m,x,y]));p+=l}
  const t=await Promise.all(jobs);if(S.cw!==w||S.ch!==h){cv.width=S.cw=w;cv.height=S.ch=h;fit()}for(const[m,x,y]of t){g.drawImage(m,x,y);m.close()}S.L.send({t:"ack",id})}
+/* 影片：畫面大幅變動時電腦改傳 H.264；一次解一張，順序才不會亂 */
+const VID=!!(window.isSecureContext&&window.VideoDecoder),stat={n:0,b:0,ms:0};let vd=null,vdSize="",vdOk=null,vdNo=null;
+function vidOff(){try{vd&&vd.close()}catch{}vd=null;if(S&&S.live)S.L.send({t:"h264",on:false})}
+async function video(b){const v=new DataView(b.buffer),id=v.getUint32(0),w=v.getUint16(4),h=v.getUint16(6),key=v.getUint16(8),d=b.subarray(10);
+ if(key){try{vd&&vd.close()}catch{}let i=0;while(i<d.length-4&&!(d[i]===0&&d[i+1]===0&&d[i+2]===1&&(d[i+3]&31)===7))i++;
+  vd=new VideoDecoder({output:f=>{if(vdOk)vdOk(f);else f.close()},error:e=>{if(vdNo)vdNo(e)}});vd.configure({codec:"avc1."+hex(d.subarray(i+4,i+7)),optimizeForLatency:true,colorSpace:{matrix:"smpte170m",primaries:"bt709",transfer:"iec61966-2-1",fullRange:false}})}
+ if(!vd){S.L.send({t:"ack",id});return}
+ const f=await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error("解碼逾時")),1500);vdOk=x=>{clearTimeout(t);vdOk=vdNo=null;ok(x)};vdNo=e=>{clearTimeout(t);vdOk=vdNo=null;no(e)};
+  vd.decode(new EncodedVideoChunk({type:key?"key":"delta",timestamp:id*33333,data:d}))});
+ if(S.cw!==w||S.ch!==h){cv.width=S.cw=w;cv.height=S.ch=h;fit()}g.drawImage(f,0,0);f.close();S.L.send({t:"ack",id})}
+/* 畫質與解析度 */
+let Q={q:"auto",s:1};try{Q=Object.assign(Q,JSON.parse(store.get("q")||"{}"))}catch{}
+function qDraw(){const m=S&&S.mons&&S.mon>=0&&S.mons[S.mon],row=(el,k,list)=>$(el).replaceChildren(...list.map(([v,t,n])=>{const b=document.createElement("button"),s=document.createElement("small");b.type="button";b.textContent=t;s.textContent=n;b.append(s);b.classList.toggle("on",Q[k]===v);
+  b.onclick=()=>{Q[k]=v;store.set("q",JSON.stringify(Q));S.L.send({t:"quality",...Q});qDraw()};return b}));
+ const px=k=>m?`${Math.floor(m[m.length-2]*k/2)*2}×${Math.floor(m[m.length-1]*k/2)*2}`:"";
+ row("qRes","s",[[1,"原始",px(1)],[.75,"75%",px(.75)],[.5,"50%",px(.5)]]);row("qMode","q",[["auto","自動","依網路調整"],["sharp","清晰","文字清楚"],["smooth","流暢","最省流量"]])}
+function qSet(can){$("bQ").hidden=!can;if(can&&(Q.q!=="auto"||Q.s!==1))S.L.send({t:"quality",...Q})}
+$("bQ").onclick=()=>{const on=$("qBox").hidden;if(on)qDraw();$("qBox").hidden=!on;$("bQ").classList.toggle("on",on)};
+for(const t of["pointerdown","pointermove","pointerup","wheel"])$("qBox").addEventListener(t,e=>e.stopPropagation());
+setInterval(()=>{if(!$("qBox").hidden)$("qInfo").textContent=`每秒 ${stat.n} 張　延遲 ${Math.round(stat.ms)} 毫秒　${(stat.b/1024).toFixed(0)} KB/s`+(VID?"":"　（此網頁不支援影片加速）");stat.n=stat.b=0},1000);
 /* 檢視：z 縮放、ox/oy 位移 */
 const view=$("view"),cur={x:.5,y:.5};let z=1,ox=0,oy=0,z0=1;
 function fit(){const r=view.getBoundingClientRect();if(!S||!S.cw||!r.width)return;z0=Math.min(r.width/S.cw,r.height/S.ch);z=z0;place()}
@@ -353,7 +379,7 @@ let AC=null,sndOn=false,next=0;function initAudio(){if(!AC&&window.AudioContext)
 $("bSnd").onclick=()=>{initAudio();if(!S.perms.audio){note("對方沒有開放聲音",2500);return}sndOn=!sndOn;$("bSnd").classList.toggle("on",sndOn);S.L.send({t:"audio",on:sndOn})};
 function play(d){if(!AC||!sndOn)return;const v=new DataView(d.buffer,d.byteOffset,d.length),n=d.length>>1,b=AC.createBuffer(1,n,24000),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=v.getInt16(i*2,true)/32768;
  const s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);const now=AC.currentTime;if(next<now+.02||next>now+.5)next=now+.08;s.start(next);next+=n/24000}
-window.__state=()=>S&&{live:S.live,me:S.me,cw:S.cw,mon:S.mon,z,z0};
+window.__state=()=>S&&{live:S.live,me:S.me,cw:S.cw,mon:S.mon,z,z0,vid:!!vd};
 })();
 </script>
 </body>
