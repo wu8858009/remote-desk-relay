@@ -260,7 +260,7 @@ async function upd(back){if(!VER||checking)return false;checking=true;let v="";
  else if((S&&!S.L.done)||$("go").disabled||$("login").hidden||!$("guide").hidden||$("pw").value||["rk","pw","code","nm"].includes(document.activeElement&&document.activeElement.id))return false;
  ss.set("upd",{v,t:Date.now(),say:!back});location.reload();return true}
 /* 離開或重新整理時主動關閉，電腦才不會多留一條舊連線 */
-addEventListener("pagehide",()=>{if(S&&!S.L.done)try{S.L.w.close()}catch{}});
+addEventListener("pagehide",()=>{if(S&&!S.L.done)try{S.L.send({t:"bye",why:""});S.L.w.close();S.L.pc&&S.L.pc.close()}catch{}});
 setInterval(()=>{if(!document.hidden)upd()},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)upd()});addEventListener("pageshow",e=>{if(e.persisted)upd()});
 async function resume(b){const p=pcs.find(q=>q.id===b.id);if(!p)return;if(!DIRECT)$("code").value=p.id;lastPw=p.key;token=b.token;extWant=b.ext;busy(true);
@@ -268,6 +268,7 @@ async function resume(b){const p=pcs.find(q=>q.id===b.id);if(!p)return;if(!DIREC
  extWant=false;busy(false);err("已更新到最新版，請再按一次連線")}
 
 /* ===== 連線 ===== */
+let p2pAt=0,p2pNo=0;        /* 直連開始的時間；直連不穩時，在這之前先留在中繼 */
 class Link{
  constructor(){this.buf=[];this.len=0;this.want=null;this.tx=0;this.rx=0;this.done=false}
  open(code){return new Promise((ok,no)=>{const w=this.w=new WebSocket(location.origin.replace(/^http/,"ws")+"/ws");w.binaryType="arraybuffer";
@@ -280,7 +281,17 @@ class Link{
   const o=new Uint8Array(n);let p=0;while(p<n){a=this.buf[0];const k=Math.min(n-p,a.length);o.set(a.subarray(0,k),p);p+=k;if(k===a.length)this.buf.shift();else this.buf[0]=a.subarray(k)}this.len-=n;return o}
  read(n){return new Promise((ok,no)=>{this.want={n,ok,no};this.pump()})}
  async pkt(){const h=await this.read(4),n=new DataView(h.buffer,h.byteOffset,4).getUint32(0);if(n>67108864)throw Error("資料異常");return this.read(n)}
- raw(b){const h=new Uint8Array(4);new DataView(h.buffer).setUint32(0,b.length);if(this.w.readyState===1)this.w.send(cat(h,b))}
+ raw(b){const h=new Uint8Array(4);new DataView(h.buffer).setUint32(0,b.length);b=cat(h,b);if(this.out){for(let i=0;i<b.length;i+=60000)this.dc.send(b.subarray(i,i+60000))}else if(this.w.readyState===1)this.w.send(b)}
+ get wait(){return this.out?this.dc.bufferedAmount:this.w.bufferedAmount}
+ get dead(){return this.in?["failed","closed","disconnected"].includes(this.pc.connectionState):this.w.readyState>1}
+ /* 直連：在已加密的連線裡交換位址，打通後兩邊各送最後一包 rtcgo 再改走資料通道；打不通就留在中繼 */
+ async p2p(){try{const pc=this.pc=new RTCPeerConnection({iceServers:[{urls:["stun:stun.l.google.com:19302","stun:stun.cloudflare.com:3478"]}]}),dc=this.dc=pc.createDataChannel("rdesk"),t=setTimeout(()=>{if(!this.out)pc.close()},22000);dc.binaryType="arraybuffer";this.held=[];
+   dc.onopen=()=>{clearTimeout(t);if(this.done)return;this.send({t:"rtcgo"});this.out=true;p2pAt=performance.now()};
+   dc.onmessage=e=>{const b=new Uint8Array(e.data);this.in?this.push(b):this.held.push(b)};dc.onclose=()=>{if(this.out)this.end("連線中斷",true)};
+   let dt;pc.onconnectionstatechange=()=>{clearTimeout(dt);const s=pc.connectionState;if(!this.out)return;if(s==="failed")this.end("連線中斷",true);else if(s==="disconnected")dt=setTimeout(()=>this.end("連線中斷",true),6000)};
+   await pc.setLocalDescription(await pc.createOffer());await new Promise(r=>{const c=()=>{if(pc.iceGatheringState==="complete")r()};pc.onicegatheringstatechange=c;c();setTimeout(r,2000)});
+   this.send({t:"rtc",sdp:pc.localDescription.sdp})}catch{}}
+ swap(){this.in=true;this.w.onclose=null;try{this.w.close()}catch{}for(const b of this.held)this.push(b);this.held=[]}
  async hello(pw,name){const raw=(await this.pkt()).slice(),h=JSON.parse(td.decode(raw));if(h.error)throw Error(h.error);if(h.v!==2)throw Error("電腦上的程式版本不同，請更新");
   const base=new Uint8Array(32);base[0]=9;const priv=rnd(32),pub=C.x25519(priv,base),sh=C.x25519(priv,unhex(h.pub)),tr=C.sha256(cat(raw,pub,te.encode(name)));
   await new Promise(r=>setTimeout(r,30));
@@ -292,8 +303,8 @@ class Link{
  send(o){if(this.done)return;const m=te.encode(JSON.stringify(o)),b=new Uint8Array(m.length+1);b[0]=74;b.set(m,1);this.raw(C.seal(this.ks,this.tx++,b))}
  bin(k,...p){if(!this.done)this.raw(C.seal(this.ks,this.tx++,cat(new Uint8Array([k]),...p)))}
  async loop(on){try{for(;;){const p=C.open(this.kr,this.rx++,await this.pkt());let k=p[0],d=p.subarray(1);if(k===74){d=JSON.parse(td.decode(d));if(d.t==="ping"){this.send({t:"pong",ts:d.ts});continue}
-   if(d.t==="pong"){stat.ms=performance.now()-d.ts;continue}if(d.t==="bye"){this.end(d.why||"連線已結束");return}}on(k,d)}}catch(e){this.end(e.message,true)}}
- end(why,lost){if(this.done)return;this.done=true;try{this.w.close()}catch{}if(this.want){this.want.no(Error(why))}if(this.onend)this.onend(why,lost)}
+   if(d.t==="pong"){stat.ms=performance.now()-d.ts;continue}if(d.t==="rtc"){if(this.pc)this.pc.setRemoteDescription({type:"answer",sdp:d.sdp}).catch(()=>{});continue}if(d.t==="rtcgo"){this.swap();continue}if(d.t==="bye"){this.end(d.why||"連線已結束");return}}on(k,d)}}catch(e){this.end(e.message,true)}}
+ end(why,lost){if(this.done)return;this.done=true;if(lost&&this.out&&performance.now()-p2pAt<60000)p2pNo=performance.now()+600000;try{this.w.close()}catch{}try{this.pc&&setTimeout(()=>this.pc.close(),300)}catch{}if(this.want){this.want.no(Error(why))}if(this.onend)this.onend(why,lost)}
 }
 async function connect(re,key){if(!re)err("");lastErr="";busy(true);if(key)note2("連線中…");$("go").disabled=true;$("go").textContent="連線中…";const L=new Link(),name=$("nm").value.trim()||"瀏覽器";
  try{if(!re){if(!key&&!$("pw").value.trim())throw Error("請輸入密碼");lastPw=key||$("pw").value;token=""}
@@ -313,7 +324,7 @@ addEventListener("load",async()=>{drawPcs();const u=ss.get("upd"),bk=ss.get("bac
 async function ended(why,lost){busy(false);const was=S&&S.live;clearInterval(S&&S.ping);$("go").disabled=false;$("go").textContent="連線";
  if(was&&lost){for(let i=1;i<=8;i++){note(`網路中斷，正在重新連線…（第 ${i} 次）`);await new Promise(r=>setTimeout(r,2000));if(await upd(true))return;if(await connect(true))return}}
  extOn=false;$("bExt").classList.remove("on");$("qBox").hidden=true;$("bQ").classList.remove("on");$("tip").hidden=true;pane();fLost();$("desk").hidden=true;$("login").hidden=false;$("pw").value="";drawPcs();err(why||"連線已結束");setTimeout(upd,1500)}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S&&S.live&&S.L.w.readyState>1)S.L.end("連線中斷",true)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S&&S.live&&S.L.dead)S.L.end("連線中斷",true)});
 
 /* ===== 同時看全部電腦：每台一條只看小圖的連線；離開畫面就全部結束 ===== */
 let wall=null;
@@ -345,7 +356,7 @@ function message(k,d){
  if(k===68){fData(d);return}
  if(k===67){clipImg(d.slice());return}
  if(k!==74)return;
- if(d.t==="start"){token=d.token;busy(false);if(d.key){lastPw=d.key;pcs=[{id:S.id,name:S.name,key:d.key},...pcs.filter(p=>p.id!==S.id)].slice(0,12);savePcs()}S.live=true;S.perms=d.perms;S.caps=new Set(d.caps||[]);S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
+ if(d.t==="start"){token=d.token;busy(false);if(d.key){lastPw=d.key;pcs=[{id:S.id,name:S.name,key:d.key},...pcs.filter(p=>p.id!==S.id)].slice(0,12);savePcs()}S.live=true;if(d.p2p&&!DIRECT&&window.RTCPeerConnection&&performance.now()>p2pNo)S.L.p2p();S.perms=d.perms;S.caps=new Set(d.caps||[]);S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
   $("go").textContent="連線";$("go").disabled=false;note(d.perms.input?"已連線到 "+S.name:"對方只開放觀看",2500);sndOn&&S.L.send({t:"audio",on:true});qSet(!!d.can_scale);S.ext=-1;$("bExt").hidden=!d.perms.input||!("can_ext"in d);$("bFile").hidden=!d.perms.file;$("bClip").hidden=!d.perms.clip;$("bRem").hidden=!d.perms.input;$("bPow").hidden=!d.perms.input||!S.caps.has("power");power({a:""});mons();fit();if(extOn||extWant){extWant=false;setTimeout(()=>extSend(true),600)}}
  else if(d.t==="waiting"){if(!$("saved").hidden)err("等待電腦按「允許」…")}
  else if(d.t==="monitors"){S.mons=d.list;S.mon=d.mon;S.ext="ext"in d?d.ext:-1;mons()}
@@ -385,7 +396,7 @@ function qDraw(){const m=S&&S.mons&&S.mon>=0&&S.mons[S.mon],row=(el,k,list)=>$(e
 function qSet(can){$("bQ").hidden=!can;if(can&&(Q.q!=="auto"||Q.s!==1))S.L.send({t:"quality",...Q})}
 $("bQ").onclick=()=>{const on=$("qBox").hidden;pane();if(on)qDraw();$("qBox").hidden=!on;$("bQ").classList.toggle("on",on)};
 for(const t of["pointerdown","pointermove","pointerup","wheel"])$("qBox").addEventListener(t,e=>e.stopPropagation());
-setInterval(()=>{if(!$("qBox").hidden)$("qInfo").textContent=`目前 ${S?S.cw+"×"+S.ch:""}　每秒 ${stat.n} 張　延遲 ${Math.round(stat.ms)} 毫秒　${(stat.b/1024).toFixed(0)} KB/s`+(VID?"":"　（此網頁不支援影片加速）");stat.n=stat.b=0},1000);
+setInterval(()=>{if(!$("qBox").hidden)$("qInfo").textContent=`目前 ${S?S.cw+"×"+S.ch:""}　每秒 ${stat.n} 張　延遲 ${Math.round(stat.ms)} 毫秒　${(stat.b/1024).toFixed(0)} KB/s`+(DIRECT||!S?"":S.L.in?"　直連":"　經中繼")+(VID?"":"　（此網頁不支援影片加速）");stat.n=stat.b=0},1000);
 /* 檢視：z 縮放、ox/oy 位移 */
 const view=$("view"),cur={x:.5,y:.5};let z=1,ox=0,oy=0,z0=1;
 function fit(){const r=view.getBoundingClientRect();if(!S||!S.cw||!r.width)return;z0=Math.min(r.width/S.cw,r.height/S.ch);z=z0;place()}
@@ -480,7 +491,7 @@ $("fIn").onchange=()=>{for(const f of $("fIn").files)fPut(f,fDir.path);$("fIn").
 function fPut(f,dest,j=job(f.name)){j.btn();j.set("等待傳送");fQ=fQ.then(()=>fSend(f,dest,j)).catch(e=>{j.set("沒有傳完："+e.message);j.btn("重傳",()=>fPut(f,dest,j))})}
 async function fSend(f,dest,j){const L=S&&S.live&&S.L;if(!L)throw Error("連線中斷");const xid=++fN,o={};const end=new Promise((ok,no)=>{o.ok=ok;o.no=no});end.catch(()=>{});fOut.set(xid,o);let last=0;
  try{L.send({t:"fbegin",xid,rel:f.name,size:f.size,dest,req:0,mt:Math.floor(f.lastModified/1000),ask:false});const id=new Uint8Array(4);new DataView(id.buffer).setUint32(0,xid);
-  for(let p=0;p<f.size;){if(o.bad){await Promise.race([end,new Promise(r=>setTimeout(r,800))]);throw Error(o.bad)}if(L.done)throw Error("連線中斷");if(L.w.bufferedAmount>786432){await new Promise(r=>setTimeout(r,15));continue}
+  for(let p=0;p<f.size;){if(o.bad){await Promise.race([end,new Promise(r=>setTimeout(r,800))]);throw Error(o.bad)}if(L.done)throw Error("連線中斷");if(L.wait>786432){await new Promise(r=>setTimeout(r,15));continue}
    const b=new Uint8Array(await f.slice(p,p+131072).arrayBuffer());L.bin(68,id,b);p+=b.length;if(performance.now()-last>200){last=performance.now();j.set(Math.floor(p/f.size*100)+"%")}}
   L.send({t:"fend",xid,ok:true});j.set("確認中…");await end;j.set("已傳到電腦");if(fDir.path===dest&&dest&&!$("fBox").hidden)S.L.send({t:"ls",path:dest})}finally{fOut.delete(xid)}}
 function fGet(i){if(i.s>314572800&&!confirm(`這個檔案有 ${size(i.s)}，手機記憶體可能不夠。仍要下載？`))return;const req=++fN,j=job(i.n);j.set("準備下載");fReq.set(req,j);S.L.send({t:"get",path:i.p,req})}
@@ -539,7 +550,7 @@ let AC=null,sndOn=false,next=0;function initAudio(){if(!AC&&window.AudioContext)
 $("bSnd").onclick=()=>{initAudio();if(!S.perms.audio){note("對方沒有開放聲音",2500);return}sndOn=!sndOn;$("bSnd").classList.toggle("on",sndOn);S.L.send({t:"audio",on:sndOn})};
 function play(d){if(!AC||!sndOn)return;const v=new DataView(d.buffer,d.byteOffset,d.length),n=d.length>>1,b=AC.createBuffer(1,n,24000),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=v.getInt16(i*2,true)/32768;
  const s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);const now=AC.currentTime;if(next<now+.02||next>now+.5)next=now+.08;s.start(next);next+=n/24000}
-window.__state=()=>S&&{live:S.live,me:S.me,cw:S.cw,mon:S.mon,z,z0,vid:!!vd,ver:VER};window.__ver=VER;
+window.__state=()=>S&&{live:S.live,me:S.me,cw:S.cw,mon:S.mon,z,z0,vid:!!vd,ver:VER,direct:!!S.L.in};window.__ver=VER;
 })();
 </script>
 </body>
