@@ -44,6 +44,15 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
 .bar button{flex:0 0 auto;min-width:46px;height:42px;padding:0 12px;border:1px solid #48545f;border-radius:8px;background:#303a44;color:#f1f5f8;font-size:15px}
 .bar button.on{background:var(--accent);border-color:#5bb0c9}
 .bar button.stop{background:#a4261e;border-color:#c5524b;margin-left:auto;position:sticky;right:0;box-shadow:-8px 0 8px #222a32}
+.pane{position:absolute;inset:0;z-index:4;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding:12px;gap:10px;touch-action:auto;user-select:text;-webkit-user-select:text}
+.pane header{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:18px}.pane header button{height:42px;padding:0 16px;border:1px solid #8b98a4;border-radius:8px;background:#fff;font-size:15px}
+.pane p{margin:0;overflow-wrap:anywhere;font-size:14px;color:var(--muted)}.pane .two{display:flex;gap:8px}.pane .two>*{flex:1;min-width:0}.act{min-height:48px;border:1px solid #8b98a4;border-radius:8px;background:#fff;font-size:15px;padding:6px 8px}.act.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.act.on{background:#d3e8ef;border-color:var(--accent)}.act.warn{color:#a4261e;border-color:#c5524b}
+.scroll{flex:1;min-height:0;overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:8px;-webkit-overflow-scrolling:touch}
+.it{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:8px 12px;border:0;border-bottom:1px solid #e4e9ed;background:#fff;text-align:left;font-size:15px}.it b{flex:1;min-width:0;font-weight:400;overflow-wrap:anywhere}.it.dir b{font-weight:600}.it small{color:var(--muted);white-space:nowrap}
+#jobs{max-height:34%;overflow-y:auto;display:flex;flex-direction:column;gap:6px;flex:none}.job{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:14px;display:flex;align-items:center;gap:10px}.job span{flex:1;min-width:0;overflow-wrap:anywhere}.job button{height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff}
+#cTxt{flex:1;min-height:90px;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;resize:none;background:#fff}#cImg{flex:1;min-height:0;object-fit:contain;max-width:100%}
+#rPad{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}#rPad button{border:1px solid #48545f;border-radius:14px;background:#303a44;color:#f1f5f8;font-size:20px;min-height:52px}#rPad button.big{background:var(--accent);border-color:#5bb0c9;font-weight:600;grid-row:span 2}#rPad button:active{background:#5bb0c9}
+#tip{position:absolute;left:8px;right:8px;top:12px;z-index:3;max-width:420px;margin:auto;display:flex;align-items:center;gap:10px;background:#fff;color:var(--ink);border-radius:10px;padding:8px 8px 8px 14px;font-size:14px}#tip span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #kb{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:.01;border:0;padding:0;font-size:16px;resize:none}
 </style>
 </head>
@@ -71,13 +80,30 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
  <div id="view" tabindex="0" aria-label="遠端畫面"><canvas id="cv" width="1" height="1"></canvas>
   <svg id="ptr" viewBox="0 0 20 20" hidden><path d="M2 1l0 15 4-4 3 7 3-1-3-7 6 0z" fill="#fff" stroke="#000" stroke-width="1.2"/></svg>
   <div id="note" role="status" hidden></div>
-  <div id="qBox" hidden><div class="qr" id="qRes"></div><div class="qr" id="qMode"></div><p id="qInfo"></p></div>
+  <div id="tip" hidden><span id="tipT"></span><button class="act main" id="tipB">複製到手機</button></div>
+  <div class="pane" id="fBox" hidden><header>檔案<button data-x>關閉</button></header>
+   <button class="act main" id="fUp">從手機傳到這個資料夾</button><input type="file" id="fIn" multiple hidden>
+   <div class="two"><button class="act" id="fBack">上一層</button><button class="act" id="fHome">我的電腦</button></div><p id="fPath"></p>
+   <div class="scroll" id="fList"></div><div id="jobs"></div></div>
+  <div class="pane" id="cBox" hidden><header>剪貼簿<button data-x>關閉</button></header>
+   <p>電腦上複製的內容</p><textarea id="cTxt" placeholder="還沒有內容。可以在這裡輸入文字，再放進電腦。"></textarea><img id="cImg" alt="電腦複製的圖片" hidden>
+   <div class="two"><button class="act" id="cGet">取得電腦的剪貼簿</button><button class="act main" id="cCopy">複製到手機</button></div>
+   <div class="two"><button class="act" id="cRead">貼上手機的剪貼簿</button><button class="act main" id="cPut">放進電腦剪貼簿</button></div>
+   <button class="act" id="cType">直接打在電腦游標處</button></div>
+  <div class="pane" id="rBox" hidden style="background:#14181d;color:#f1f5f8"><header>遙控器<button data-x style="color:#1d2730">關閉</button></header>
+   <div class="two" style="color:#1d2730"><button class="act" id="rA">簡報</button><button class="act" id="rB">影音</button></div><div id="rPad"></div></div>
+  <div class="pane" id="pBox" hidden><header>電源<button data-x>關閉</button></header>
+   <p>什麼時候執行</p><div class="two" id="pWhen"></div><p>要做什麼</p>
+   <div class="two"><button class="act" data-p="lock">鎖定</button><button class="act" data-p="sleep">睡眠</button></div>
+   <div class="two"><button class="act warn" data-p="off">關機</button><button class="act warn" data-p="reboot">重新開機</button></div>
+   <p id="pState"></p><button class="act main" id="pStop" hidden>取消</button></div>
+  <div id="qBox" hidden><div class="qr" id="qRes"></div><div class="qr" id="qMode"></div><div class="qr" id="qExt" hidden></div><p id="qInfo"></p></div>
   <textarea id="kb" aria-label="鍵盤輸入" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea></div>
  <div class="bar" id="keys" hidden></div>
  <div class="bar" id="tools">
-  <button id="bKb">鍵盤</button><button id="bExt">延伸螢幕</button><button id="bQ">畫質</button><button id="bMode">觸控板</button><button id="bRight">右鍵</button>
+  <button id="bKb">鍵盤</button><button id="bExt">延伸螢幕</button><button id="bQ">畫質</button><button id="bFile">檔案</button><button id="bClip">剪貼簿</button><button id="bRem">遙控器</button><button id="bMode">觸控板</button><button id="bRight">右鍵</button>
   <button id="bFit">全圖</button><button id="bMon" hidden>螢幕 1</button><button id="bSnd">聲音</button>
-  <button id="bPaste">貼上文字</button><button id="bCtl" hidden>取得操作</button><button id="bEnd" class="stop">中斷</button>
+  <button id="bPow">電源</button><button id="bCtl" hidden>取得操作</button><button id="bEnd" class="stop">中斷</button>
  </div>
 </div>
 <script>
@@ -260,6 +286,7 @@ class Link{
   const r=JSON.parse(td.decode(await this.pkt()));if(!r.ok)throw Error(r.error||"密碼不正確");const k=ks[r.which];
   if(!k||r.proof!==hex(C.hmac(k[3],te.encode("server"))))throw Error("無法確認電腦身分，已中止連線");this.ks=k[0];this.kr=k[1];return h}
  send(o){if(this.done)return;const m=te.encode(JSON.stringify(o)),b=new Uint8Array(m.length+1);b[0]=74;b.set(m,1);this.raw(C.seal(this.ks,this.tx++,b))}
+ bin(k,...p){if(!this.done)this.raw(C.seal(this.ks,this.tx++,cat(new Uint8Array([k]),...p)))}
  async loop(on){try{for(;;){const p=C.open(this.kr,this.rx++,await this.pkt());let k=p[0],d=p.subarray(1);if(k===74){d=JSON.parse(td.decode(d));if(d.t==="ping"){this.send({t:"pong",ts:d.ts});continue}
    if(d.t==="pong"){stat.ms=performance.now()-d.ts;continue}if(d.t==="bye"){this.end(d.why||"連線已結束");return}}on(k,d)}}catch(e){this.end(e.message,true)}}
  end(why,lost){if(this.done)return;this.done=true;try{this.w.close()}catch{}if(this.want){this.want.no(Error(why))}if(this.onend)this.onend(why,lost)}
@@ -281,7 +308,7 @@ addEventListener("load",async()=>{drawPcs();const u=ss.get("upd"),bk=ss.get("bac
  $("byPw").hidden=false;$("pw").value=frag.get("p");await connect();if($("err").textContent.includes("密碼不正確")){$("pw").value="";err("這個 QR 碼已經過期，請重新掃描電腦上的 QR 碼")}});
 async function ended(why,lost){busy(false);const was=S&&S.live;clearInterval(S&&S.ping);$("go").disabled=false;$("go").textContent="連線";
  if(was&&lost){for(let i=1;i<=8;i++){note(`網路中斷，正在重新連線…（第 ${i} 次）`);await new Promise(r=>setTimeout(r,2000));if(await upd(true))return;if(await connect(true))return}}
- extOn=false;$("bExt").classList.remove("on");$("qBox").hidden=true;$("bQ").classList.remove("on");$("desk").hidden=true;$("login").hidden=false;$("pw").value="";drawPcs();err(why||"連線已結束");setTimeout(upd,1500)}
+ extOn=false;$("bExt").classList.remove("on");$("qBox").hidden=true;$("bQ").classList.remove("on");$("tip").hidden=true;pane();fLost();$("desk").hidden=true;$("login").hidden=false;$("pw").value="";drawPcs();err(why||"連線已結束");setTimeout(upd,1500)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S&&S.live&&S.L.w.readyState>1)S.L.end("連線中斷",true)});
 
 /* ===== 收訊息、畫面 ===== */
@@ -291,13 +318,19 @@ function message(k,d){
  if(k===86){const b=d.slice();S.q=S.q.then(()=>video(b)).catch(vidOff);return}
  if(k===70){const b=d.slice();S.q=S.q.then(()=>frame(b)).catch(()=>{});return}
  if(k===65){play(d);return}
+ if(k===68){fData(d);return}
+ if(k===67){clipImg(d.slice());return}
  if(k!==74)return;
- if(d.t==="start"){token=d.token;busy(false);if(d.key){lastPw=d.key;pcs=[{id:S.id,name:S.name,key:d.key},...pcs.filter(p=>p.id!==S.id)].slice(0,12);savePcs()}S.live=true;S.perms=d.perms;S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
-  $("go").textContent="連線";$("go").disabled=false;note(d.perms.input?"已連線到 "+S.name:"對方只開放觀看",2500);sndOn&&S.L.send({t:"audio",on:true});qSet(!!d.can_scale);S.ext=-1;$("bExt").hidden=!d.perms.input||!("can_ext"in d);mons();fit();if(extOn||extWant){extWant=false;setTimeout(()=>extSend(true),600)}}
+ if(d.t==="start"){token=d.token;busy(false);if(d.key){lastPw=d.key;pcs=[{id:S.id,name:S.name,key:d.key},...pcs.filter(p=>p.id!==S.id)].slice(0,12);savePcs()}S.live=true;S.perms=d.perms;S.caps=new Set(d.caps||[]);S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
+  $("go").textContent="連線";$("go").disabled=false;note(d.perms.input?"已連線到 "+S.name:"對方只開放觀看",2500);sndOn&&S.L.send({t:"audio",on:true});qSet(!!d.can_scale);S.ext=-1;$("bExt").hidden=!d.perms.input||!("can_ext"in d);$("bFile").hidden=!d.perms.file;$("bClip").hidden=!d.perms.clip;$("bRem").hidden=!d.perms.input;$("bPow").hidden=!d.perms.input||!S.caps.has("power");power({a:""});mons();fit();if(extOn||extWant){extWant=false;setTimeout(()=>extSend(true),600)}}
  else if(d.t==="waiting"){if(!$("saved").hidden)err("等待電腦按「允許」…")}
  else if(d.t==="monitors"){S.mons=d.list;S.mon=d.mon;S.ext="ext"in d?d.ext:-1;mons()}
- else if(d.t==="ext"){const was=extOn;extOn=d.on;$("bExt").classList.toggle("on",extOn);if(d.err)note(d.err,8000);
-  else if(extOn&&!was){padWas=pad;pad=false;modeLbl();note("這支裝置已成為電腦的延伸螢幕，可以把電腦上的視窗拖過來；在這裡點哪裡就按哪裡",6000)}if(!extOn&&was){pad=padWas;modeLbl();fit()}}
+ else if(d.t==="ext"){const was=extOn;extOn=d.on;$("bExt").classList.toggle("on",extOn);if(d.err)note(d.err,8000);else if(d.info)note(d.info,9000);if(!$("qBox").hidden)qDraw();
+  if(!d.err&&!d.info&&extOn&&!was){padWas=pad;pad=false;modeLbl();note("這支裝置已成為電腦的延伸螢幕，可以把電腦上的視窗拖過來；在這裡點哪裡就按哪裡",6000)}if(!extOn&&was){pad=padWas;modeLbl();fit()}}
+ else if(d.t==="clip")clipText(d.text,d.got)
+ else if(d.t==="ls_r")fShow(d)
+ else if(d.t==="fbegin"||d.t==="fend"||d.t==="fdone"||d.t==="fcancel")fMsg(d)
+ else if(d.t==="power")power(d)
  else if(d.t==="ctl"){S.me=d.me;$("bCtl").hidden=d.me||!S.perms.input;if(!d.me&&S.perms.input)note(d.who?`目前由「${d.who}」操作`:"目前沒有人操作，可按「取得操作」",4000)}
  else if(d.t==="cur"){if(!mine()){cur.x=d.x/65535;cur.y=d.y/65535;ptr()}}
  else if(d.t==="blocked")note(d.on?"電腦正在顯示系統安全畫面，請在電腦前處理":"")
@@ -321,9 +354,11 @@ let Q={q:"auto",s:1};try{Q=Object.assign(Q,JSON.parse(store.get("q")||"{}"))}cat
 function qDraw(){const m=S&&S.mons&&S.mon>=0&&S.mons[S.mon],row=(el,k,list)=>$(el).replaceChildren(...list.map(([v,t,n])=>{const b=document.createElement("button"),s=document.createElement("small");b.type="button";b.textContent=t;s.textContent=n;b.append(s);b.classList.toggle("on",Q[k]===v);
   b.onclick=()=>{Q[k]=v;store.set("q",JSON.stringify(Q));S.L.send({t:"quality",...Q});qDraw()};return b}));
  const px=k=>m?`${Math.floor(m[m.length-2]*k/2)*2}×${Math.floor(m[m.length-1]*k/2)*2}`:"";
- row("qRes","s",[[1,"原始",px(1)],[.75,"75%",px(.75)],[.5,"50%",px(.5)]]);row("qMode","q",[["auto","自動","停住變清楚"],["sharp","清晰","捲動也清楚"],["smooth","流暢","較模糊最省"]])}
+ row("qRes","s",[[1,"原始",px(1)],[.75,"75%",px(.75)],[.5,"50%",px(.5)]]);row("qMode","q",[["auto","自動","停住變清楚"],["sharp","清晰","捲動也清楚"],["smooth","流暢","較模糊最省"]]);
+ $("qExt").hidden=!(extOn&&S.caps.has("extz"));$("qExt").replaceChildren(...[["s","小字","空間最大"],["m","標準",""],["l","大字","延伸螢幕"]].map(([v,t,n])=>{const b=document.createElement("button"),s=document.createElement("small");b.type="button";b.textContent=t;s.textContent=n||"延伸螢幕";b.append(s);b.classList.toggle("on",EZ===v);
+  b.onclick=()=>{EZ=v;store.set("ez",v);note("正在調整延伸螢幕…",5000);extSend(true);qDraw()};return b}))}
 function qSet(can){$("bQ").hidden=!can;if(can&&(Q.q!=="auto"||Q.s!==1))S.L.send({t:"quality",...Q})}
-$("bQ").onclick=()=>{const on=$("qBox").hidden;if(on)qDraw();$("qBox").hidden=!on;$("bQ").classList.toggle("on",on)};
+$("bQ").onclick=()=>{const on=$("qBox").hidden;pane();if(on)qDraw();$("qBox").hidden=!on;$("bQ").classList.toggle("on",on)};
 for(const t of["pointerdown","pointermove","pointerup","wheel"])$("qBox").addEventListener(t,e=>e.stopPropagation());
 setInterval(()=>{if(!$("qBox").hidden)$("qInfo").textContent=`目前 ${S?S.cw+"×"+S.ch:""}　每秒 ${stat.n} 張　延遲 ${Math.round(stat.ms)} 毫秒　${(stat.b/1024).toFixed(0)} KB/s`+(VID?"":"　（此網頁不支援影片加速）");stat.n=stat.b=0},1000);
 /* 檢視：z 縮放、ox/oy 位移 */
@@ -346,6 +381,9 @@ const click=b=>{btn(b,true);btn(b,false)};
 let pad=store.get("mode")!=="touch",T=new Map(),G=null,lastTap=0,wheelAcc=0;
 const pt=e=>{const r=view.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 function wheel(dy){wheelAcc+=dy*3;const s=Math.trunc(wheelAcc/40);if(s&&can()){wheelAcc-=s*40;S.L.send({t:"w",y:s*40,x:0})}}
+/* 用筆時，手掌碰到螢幕不算 */
+for(const[n,f]of[["pointerdown",e=>{view.setPointerCapture(e.pointerId);ink(e,1)}],["pointermove",e=>ink(e,e.buttons?1:0)],["pointerup",e=>ink(e,2)],["pointercancel",e=>ink(e,2)]])
+ view.addEventListener(n,e=>{if(isInk(e))f(e);else if(n==="pointerdown"&&e.pointerType==="touch"&&performance.now()-penAt<600)e.stopImmediatePropagation()});
 view.addEventListener("pointerdown",e=>{if(!S||!S.cw)return;e.preventDefault();initAudio();if(e.pointerType==="mouse"){view.focus();const p=pt(e);at(p.x,p.y);btn([1,3,2,4,5][e.button]||1,true);view.setPointerCapture(e.pointerId);return}
  const p=pt(e);T.set(e.pointerId,p);view.setPointerCapture(e.pointerId);
  if(T.size===1){G={t:performance.now(),s:p,moved:false,drag:false,n:1};if(!pad)at(p.x,p.y);
@@ -363,7 +401,7 @@ function up(e){if(e.pointerType==="mouse"){btn([1,3,2,4,5][e.button]||1,false);r
  if(G.drag)btn(1,false);if(!G.moved&&!G.done){if(G.n===2)click(2);else if(!G.drag){click(1);lastTap=performance.now()}else click(1)}G=null}
 view.addEventListener("pointerup",up);view.addEventListener("pointercancel",up);view.addEventListener("contextmenu",e=>e.preventDefault());
 view.addEventListener("wheel",e=>{e.preventDefault();if(can())S.L.send({t:"w",y:Math.round(-e.deltaY*(e.deltaMode?40:1)),x:Math.round(e.deltaX)})},{passive:false});
-document.addEventListener("touchmove",e=>{if(!$("desk").hidden&&!e.target.closest(".bar"))e.preventDefault()},{passive:false});
+document.addEventListener("touchmove",e=>{if(!$("desk").hidden&&!e.target.closest(".bar,.scroll,#jobs,#cTxt"))e.preventDefault()},{passive:false});
 document.addEventListener("gesturestart",e=>e.preventDefault());
 
 /* ===== 鍵盤 ===== */
@@ -392,10 +430,86 @@ function mons(){$("bMon").hidden=S.mons.length<2;$("bMon").textContent=S.mon<0?"
 $("bMon").onclick=()=>{S.mon=S.mon+1>=S.mons.length?-1:S.mon+1;S.L.send({t:"mon",i:S.mon});mons()};
 /* 延伸螢幕：大小配合這支裝置的畫面；轉向時跟著換 */
 let extOn=false,extWant=false,padWas=true,extWide=null;
-function extSend(on){const r=view.getBoundingClientRect(),k=Math.max(1,720/Math.min(r.width,r.height));extWide=r.width>r.height;S.L.send({t:"ext",on,w:Math.round(r.width*k),h:Math.round(r.height*k)})}
+let EZ=store.get("ez")||"m";
+function extSend(on){const r=view.getBoundingClientRect(),k=Math.max(1,(EZ==="s"?1080:EZ==="l"?960:720)/Math.min(r.width,r.height));extWide=r.width>r.height;S.L.send({t:"ext",on,w:Math.round(r.width*k),h:Math.round(r.height*k),z:EZ==="l"?150:100})}
 $("bExt").onclick=()=>{if(kbOn)$("bKb").click();note(extOn?"":"正在開啟延伸螢幕…");extSend(!extOn)};
 let turn=0;addEventListener("resize",()=>{clearTimeout(turn);turn=setTimeout(()=>{const r=view.getBoundingClientRect();if(S&&S.live&&extOn&&!kbOn&&(r.width>r.height)!==extWide)extSend(true)},700)});
-$("bPaste").onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch{t=prompt("把要貼到電腦的文字放在這裡：")||""}if(t&&can())S.L.send({t:"txt",s:t.slice(0,2000)})};
+/* ===== 面板 ===== */
+const PANES={fBox:"bFile",cBox:"bClip",rBox:"bRem",pBox:"bPow"};
+function pane(id){for(const k in PANES){const on=k===id&&$(k).hidden;$(k).hidden=!on;$(PANES[k]).classList.toggle("on",on)}if(id){if(kbOn)$("bKb").click();$("qBox").hidden=true;$("bQ").classList.remove("on")}return!!id&&!$(id).hidden}
+for(const k in PANES){for(const t of["pointerdown","pointermove","pointerup","wheel","keydown"])$(k).addEventListener(t,e=>e.stopPropagation());$(k).querySelector("[data-x]").onclick=()=>pane()}
+$("tip").addEventListener("pointerdown",e=>e.stopPropagation());$("tip").addEventListener("pointerup",e=>e.stopPropagation());
+
+/* 檔案：沿用電腦版的傳檔方式 */
+const size=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(0)+" KB":n<1073741824?(n/1048576).toFixed(1)+" MB":(n/1073741824).toFixed(1)+" GB";
+let fDir={path:"",parent:""},fN=0,fQ=Promise.resolve();const fOut=new Map(),fInn=new Map(),fReq=new Map();
+$("bFile").onclick=()=>{if(pane("fBox"))fOpen(fDir.path)};
+function fOpen(p){$("fPath").textContent="讀取中…";S.L.send({t:"ls",path:p})}
+function fShow(d){if(d.err){$("fPath").textContent=d.err;return}fDir=d;$("fPath").textContent=d.path||"我的電腦";$("fUp").textContent=d.path?"從手機傳到這個資料夾":"從手機傳到電腦（下載資料夾）";$("fBack").disabled=!d.path;
+ $("fList").replaceChildren(...(d.items.length?d.items:[{n:"沒有檔案",none:1}]).map(i=>{const b=document.createElement("button"),n=document.createElement("b"),s=document.createElement("small");b.type="button";b.className="it"+(i.d?" dir":"");n.textContent=i.n;s.textContent=i.none?"":i.d?"開啟":size(i.s);b.append(n,s);b.disabled=!!i.none;
+  b.onclick=()=>i.d?fOpen(i.p):fGet(i);return b}));$("fList").scrollTop=0}
+$("fBack").onclick=()=>fOpen(fDir.parent||"");$("fHome").onclick=()=>fOpen("");$("fUp").onclick=()=>$("fIn").click();
+function job(name){const d=document.createElement("div"),s=document.createElement("span");d.className="job";d.append(s);$("jobs").prepend(d);while($("jobs").children.length>20)$("jobs").lastChild.remove();
+ return{set:t=>s.textContent=name+"　"+t,btn:(t,f)=>{d.querySelectorAll("button").forEach(b=>b.remove());if(t){const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=f;d.append(b)}}}}
+$("fIn").onchange=()=>{for(const f of $("fIn").files)fPut(f,fDir.path);$("fIn").value=""};
+function fPut(f,dest,j=job(f.name)){j.btn();j.set("等待傳送");fQ=fQ.then(()=>fSend(f,dest,j)).catch(e=>{j.set("沒有傳完："+e.message);j.btn("重傳",()=>fPut(f,dest,j))})}
+async function fSend(f,dest,j){const L=S&&S.live&&S.L;if(!L)throw Error("連線中斷");const xid=++fN,o={};const end=new Promise((ok,no)=>{o.ok=ok;o.no=no});end.catch(()=>{});fOut.set(xid,o);let last=0;
+ try{L.send({t:"fbegin",xid,rel:f.name,size:f.size,dest,req:0,mt:Math.floor(f.lastModified/1000),ask:false});const id=new Uint8Array(4);new DataView(id.buffer).setUint32(0,xid);
+  for(let p=0;p<f.size;){if(o.bad){await Promise.race([end,new Promise(r=>setTimeout(r,800))]);throw Error(o.bad)}if(L.done)throw Error("連線中斷");if(L.w.bufferedAmount>786432){await new Promise(r=>setTimeout(r,15));continue}
+   const b=new Uint8Array(await f.slice(p,p+131072).arrayBuffer());L.bin(68,id,b);p+=b.length;if(performance.now()-last>200){last=performance.now();j.set(Math.floor(p/f.size*100)+"%")}}
+  L.send({t:"fend",xid,ok:true});j.set("確認中…");await end;j.set("已傳到電腦");if(fDir.path===dest&&dest&&!$("fBox").hidden)S.L.send({t:"ls",path:dest})}finally{fOut.delete(xid)}}
+function fGet(i){if(i.s>314572800&&!confirm(`這個檔案有 ${size(i.s)}，手機記憶體可能不夠。仍要下載？`))return;const req=++fN,j=job(i.n);j.set("準備下載");fReq.set(req,j);S.L.send({t:"get",path:i.p,req})}
+function fMsg(d){if(d.t==="fdone"){const o=fOut.get(d.xid);if(o)d.ok?o.ok():(o.bad=d.err||"電腦無法存檔",o.no(Error(o.bad)));return}
+ if(d.t==="fcancel"){const o=fOut.get(d.xid);if(o&&!o.bad)o.bad="電腦停止接收";return}
+ if(d.t==="fbegin"){const j=fReq.get(d.req);if(!j){S.L.send({t:"fcancel",xid:d.xid});return}fReq.delete(d.req);fInn.set(d.xid,{j,size:d.size,got:0,parts:[],name:d.rel.split(/[\\/]/).pop(),last:0});if(d.ask)S.L.send({t:"fgo",xid:d.xid,off:0,h:""});return}
+ const f=fInn.get(d.xid);if(!f)return;fInn.delete(d.xid);const ok=d.ok&&f.got===f.size;S.L.send({t:"fdone",xid:d.xid,ok,err:ok?"":"檔案不完整"});if(!ok){f.j.set("下載失敗："+(d.err||"檔案不完整"));return}
+ const file=new File(f.parts,f.name,{type:MIME[f.name.split(".").pop().toLowerCase()]||"application/octet-stream"});f.j.set("下載完成 "+size(f.size));f.j.btn("儲存",()=>fSave(file));if(!IOS&&!/Android/.test(navigator.userAgent))fSave(file)}
+const MIME={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",heic:"image/heic",webp:"image/webp",mp4:"video/mp4",mov:"video/quicktime",mp3:"audio/mpeg",m4a:"audio/mp4",pdf:"application/pdf",txt:"text/plain",csv:"text/csv",zip:"application/zip",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
+function fData(d){const x=new DataView(d.buffer,d.byteOffset,4).getUint32(0),f=fInn.get(x);if(!f)return;f.parts.push(d.subarray(4));f.got+=d.length-4;if(performance.now()-f.last>200){f.last=performance.now();f.j.set("下載 "+Math.floor(f.got/Math.max(1,f.size)*100)+"%")}}
+/* 手機用系統的分享選單存到「照片」或「檔案」；其他瀏覽器直接下載 */
+async function fSave(f){if((IOS||/Android/.test(navigator.userAgent))&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=="AbortError")fLink(f)}}else fLink(f)}
+function fLink(f){const a=document.createElement("a"),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+function fLost(){for(const o of fOut.values()){o.bad="連線中斷";o.no(Error(o.bad))}for(const f of fInn.values())f.j.set("下載中斷，請重新下載");for(const j of fReq.values())j.set("下載中斷，請重新下載");fInn.clear();fReq.clear()}
+
+/* 剪貼簿 */
+let cImgB=null;
+$("bClip").onclick=()=>{if(pane("cBox"))S.L.send({t:"clipget"})};
+function cSet(t,img){cImgB=img||null;$("cTxt").value=t;$("cTxt").hidden=!!img;$("cImg").hidden=!img;if(img){URL.revokeObjectURL($("cImg").src);$("cImg").src=URL.createObjectURL(img)}}
+function tip(t){if(!$("cBox").hidden)return;$("tipT").textContent=t;$("tip").hidden=false;clearTimeout(tip.t);tip.t=setTimeout(()=>$("tip").hidden=true,9000)}
+function clipText(t,got){if(got&&!t){if(!cImgB&&!$("cTxt").value)note("電腦的剪貼簿目前沒有文字或圖片",2500);return}cSet(t);if(!got)tip("電腦複製了："+t.trim().slice(0,60))}
+function clipImg(b){cSet("",new Blob([b],{type:"image/png"}));tip("電腦複製了圖片")}
+async function cCopy(){try{if(cImgB){await navigator.clipboard.write([new ClipboardItem({"image/png":cImgB})])}else{const t=$("cTxt").value;if(!t){note("沒有內容可以複製",2000);return}
+   if(navigator.clipboard)await navigator.clipboard.writeText(t);else{const h=$("cTxt").hidden,p=$("cBox").hidden;$("cBox").hidden=$("cTxt").hidden=false;$("cTxt").select();document.execCommand("copy");$("cTxt").hidden=h;$("cBox").hidden=p}}note("已複製到手機",2000);$("tip").hidden=true}
+ catch{note(cImgB?"這個瀏覽器不能複製圖片，請長按圖片儲存":"無法複製，請長按文字自行複製",4000);if($("cBox").hidden)pane("cBox")}}
+$("cCopy").onclick=$("tipB").onclick=cCopy;$("cGet").onclick=()=>S.L.send({t:"clipget"});
+$("cRead").onclick=async()=>{try{if(navigator.clipboard.read){for(const i of await navigator.clipboard.read()){if(i.types.includes("image/png")){cSet("",await i.getType("image/png"));return}if(i.types.includes("text/plain")){cSet(await(await i.getType("text/plain")).text());return}}note("手機的剪貼簿沒有文字或圖片",2500)}else cSet(await navigator.clipboard.readText())}
+ catch{const t=prompt("長按這裡，選「貼上」");if(t)cSet(t)}};
+$("cPut").onclick=async()=>{if(cImgB)S.L.bin(67,new Uint8Array(await cImgB.arrayBuffer()));else if($("cTxt").value)S.L.send({t:"clip",text:$("cTxt").value});else{note("還沒有內容",2000);return}note("已放進電腦剪貼簿，可以在電腦按 Ctrl+V",3000)};
+$("cType").onclick=()=>{const t=$("cTxt").value;if(cImgB||!t){note("只能輸入文字",2000);return}if(!can()){note("要先取得操作權",2500);return}for(let i=0;i<t.length;i+=1000)S.L.send({t:"txt",s:t.slice(i,i+1000)});pane()};
+
+/* 遙控器 */
+const REM={a:[["上一頁",33,1,"big"],["下一頁",34,1,"big"],["從頭播放",116],["從這頁播放",116,0,"",16],["黑畫面",66],["結束放映",27]],b:[["播放／暫停",179,1,"big"],["音量＋",175,1],["音量－",174,1],["上一首",177,1],["下一首",176,1],["倒轉 ←",37,1],["快轉 →",39,1],["靜音",173,1],["全螢幕 F",70]]};
+function rem(k){store.set("rem",k);$("rA").classList.toggle("on",k==="a");$("rB").classList.toggle("on",k==="b");$("rPad").replaceChildren(...REM[k].map(([t,vk,e,c,m])=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.className=c||"";
+  b.onclick=()=>{if(!can()){note("要先取得操作權",2500);return}clearMods();if(m)key(m,true);tapKey(vk,!!e);if(m)key(m,false);navigator.vibrate&&navigator.vibrate(15)};return b}))}
+$("bRem").onclick=()=>{if(pane("rBox"))rem(store.get("rem")==="b"?"b":"a")};$("rA").onclick=()=>rem("a");$("rB").onclick=()=>rem("b");
+
+/* 電源 */
+const PN={lock:"鎖定",sleep:"睡眠",off:"關機",reboot:"重新開機"};let pSec=10,pJob=null;
+function pDraw(){$("pWhen").replaceChildren(...[[10,"現在"],[1800,"30 分後"],[3600,"1 小時後"],[7200,"2 小時後"]].map(([s,t])=>{const b=document.createElement("button");b.type="button";b.className="act"+(s===pSec?" on":"");b.textContent=t;b.onclick=()=>{pSec=s;pDraw()};return b}));pTick()}
+function pTick(){const l=pJob?Math.max(0,Math.round((pJob.at-Date.now())/1000)):0;$("pState").textContent=pJob?`電腦將在 ${l<60?l+" 秒":l<3600?Math.floor(l/60)+" 分 "+l%60+" 秒":Math.floor(l/3600)+" 小時 "+Math.floor(l%3600/60)+" 分"}後${PN[pJob.a]}`:"沒有排定的動作";$("pStop").hidden=!pJob}
+function power(d){pJob=d.a?{a:d.a,at:Date.now()+d.left*1000}:null;if(pJob&&$("pBox").hidden&&d.left<120)note(`電腦將在 ${d.left} 秒後${PN[d.a]}，可到「電源」取消`,6000);pTick()}
+setInterval(()=>{if(!$("pBox").hidden)pTick()},1000);
+$("bPow").onclick=()=>{if(pane("pBox"))pDraw()};$("pStop").onclick=()=>S.L.send({t:"power",a:"cancel"});
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const a=b.dataset.p;if(!can()){note("要先取得操作權",2500);return}
+ const w={lock:"鎖定後，如果電腦沒有安裝輔助服務，手機會看不到畫面，要在電腦前解鎖。",sleep:"睡眠後連線會中斷，要有人在電腦前喚醒才能再連。",off:"關機後就不能再連線，要有人在電腦前開機。",reboot:"重新開機後，要登入 Windows 並執行本程式才能再連線。"}[a];
+ if(confirm(`${pSec>10?pSec/60+" 分鐘後":"現在"}要讓電腦${PN[a]}嗎？\n\n${w}`))S.L.send({t:"power",a,s:a==="lock"&&pSec===10?1:pSec})});
+
+/* 手寫筆：連同筆壓與傾斜送出 */
+let penAt=-1e9,inkQ=[],inkE=false,inkR=0;
+function ink(e,st){penAt=performance.now();e.preventDefault();e.stopImmediatePropagation();const r=view.getBoundingClientRect(),l=st===1&&e.getCoalescedEvents?e.getCoalescedEvents():[];
+ for(const v of l.length?l:[e]){cur.x=cl((v.clientX-r.left-ox)/(S.cw*z));cur.y=cl((v.clientY-r.top-oy)/(S.ch*z));inkQ.push([Math.round(cur.x*65535),Math.round(cur.y*65535),st===1?Math.max(1,Math.round((v.pressure||.5)*1024)):0,Math.round(v.tiltX||0),Math.round(v.tiltY||0),st])}
+ inkE=!!(e.buttons&32);movedAt=penAt;ptr();if(!inkR)inkR=requestAnimationFrame(()=>{inkR=0;const p=inkQ;inkQ=[];if(can())for(let i=0;i<p.length;i+=100)S.L.send({t:"ink",p:p.slice(i,i+100),e:inkE})})}
+const isInk=e=>e.pointerType==="pen"&&S&&S.cw&&S.caps&&S.caps.has("ink");
 let AC=null,sndOn=false,next=0;function initAudio(){if(!AC&&window.AudioContext){AC=new AudioContext()}AC&&AC.state==="suspended"&&AC.resume()}
 $("bSnd").onclick=()=>{initAudio();if(!S.perms.audio){note("對方沒有開放聲音",2500);return}sndOn=!sndOn;$("bSnd").classList.toggle("on",sndOn);S.L.send({t:"audio",on:sndOn})};
 function play(d){if(!AC||!sndOn)return;const v=new DataView(d.buffer,d.byteOffset,d.length),n=d.length>>1,b=AC.createBuffer(1,n,24000),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=v.getInt16(i*2,true)/32768;
