@@ -116,19 +116,29 @@ FILES = {"/": ("web.html", "text/html; charset=utf-8"), "/icon.png": ("icon.png"
          "/app.webmanifest": ("app.webmanifest", "application/manifest+json")}
 
 
+def web_ver(html):
+    """網頁內容的指紋；網頁拿自己的和 /ver 比對，不同就自動更新。"""
+    return hashlib.sha256(html).hexdigest()[:12].encode()
+
+
 def page(conn, req):
     if req.path.split("?")[0] == "/ws":
         return None
     if req.path.split("?")[0] == "/health":
         body, kind = b"ok", "text/plain"
+    elif req.path.split("?")[0] == "/ver":
+        with open(os.path.join(HERE, "web.html"), "rb") as f:
+            body, kind = web_ver(f.read()), "text/plain"
     elif req.path.split("?")[0] in FILES:
         name, kind = FILES[req.path.split("?")[0]]
         with open(os.path.join(HERE, name), "rb") as f:
             body = f.read()
+        if name == "web.html":
+            body = body.replace(b'/*VER*/""', b'"' + web_ver(body) + b'"', 1)
     else:
         return Response(HTTPStatus.NOT_FOUND, "Not Found", Headers({"Content-Length": "0"}), b"")
     return Response(HTTPStatus.OK, "OK", Headers({
-        "Content-Type": kind, "Content-Length": str(len(body)), "Cache-Control": "no-cache",
+        "Content-Type": kind, "Content-Length": str(len(body)), "Cache-Control": "no-store",
         "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"}), body)
 
 
