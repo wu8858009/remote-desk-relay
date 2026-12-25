@@ -22,6 +22,8 @@ input[type=text],input[type=password]{width:100%;height:46px;padding:0 12px;bord
 input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offset:1px}
 .primary{width:100%;height:48px;margin-top:18px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:600}
 .primary:disabled{opacity:.6}
+.pc{display:flex;gap:8px;margin-top:10px}.pc .primary{margin:0;flex:1;min-width:0;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plain{height:48px;padding:0 14px;border:1px solid #8b98a4;border-radius:8px;background:#fff}#other{width:100%;margin-top:18px}
 #err{margin-top:14px;padding:10px 12px;border-radius:8px;background:#fff4e0;color:#7a4200;font-size:14px;white-space:pre-line}
 #desk{position:fixed;inset:0;background:#14181d;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
 #view{flex:1;position:relative;overflow:hidden;min-height:0;outline:none}
@@ -39,6 +41,8 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
 <body>
 <div id="login"><form id="f" autocomplete="on">
  <h1>遠端連線桌面</h1>
+ <div id="saved" hidden><p class="muted">連線過的電腦，按一下就能連。</p><div id="pcs"></div><button type="button" class="plain" id="other">用密碼連線</button></div>
+ <div id="byPw">
  <p class="muted" id="intro">輸入電腦畫面上的密碼，就能在這裡看畫面並操作。</p>
  <div id="relayBox">
   <label for="code">連線代碼</label><input id="code" type="text" inputmode="numeric" placeholder="9 位數" autocomplete="off">
@@ -47,6 +51,7 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
  <label for="pw">密碼</label><input id="pw" type="password" placeholder="一次性密碼或固定密碼" autocomplete="off" autocapitalize="off">
  <label for="nm">這支裝置的名稱</label><input id="nm" type="text" maxlength="30">
  <button class="primary" id="go">連線</button>
+ </div>
  <div id="err" role="alert" hidden></div>
 </form></div>
 <div id="desk" hidden>
@@ -162,7 +167,17 @@ const frag=new URLSearchParams(location.hash.slice(1));if(location.hash)history.
 $("relayBox").hidden=DIRECT;$("code").value=frag.get("c")||store.get("code");$("rk").value=frag.get("k")||store.get("rk");
 $("nm").value=store.get("nm")||(/iPhone/.test(navigator.userAgent)?"iPhone":/iPad/.test(navigator.userAgent)?"iPad":/Android/.test(navigator.userAgent)?"Android 手機":"瀏覽器");
 let S=null,token="",lastPw="";
-const err=m=>{$("err").textContent=m;$("err").hidden=!m},note=(m,ms)=>{$("note").textContent=m;$("note").hidden=!m;clearTimeout(note.t);if(ms)note.t=setTimeout(()=>note(""),ms)};
+/* 連線過的電腦：[{id,name,key}]，金鑰是電腦在「允許」時發給這支裝置的 */
+let pcs=[];try{pcs=JSON.parse(store.get("pcs")||"[]")}catch{}
+const savePcs=()=>{store.set("pcs",JSON.stringify(pcs));drawPcs()};
+function drawPcs(pw){$("saved").hidden=!pcs.length;$("byPw").hidden=!!pcs.length&&!pw;$("pcs").replaceChildren(...pcs.map(p=>{const d=document.createElement("div"),b=document.createElement("button"),x=document.createElement("button");
+ d.className="pc";b.type=x.type="button";b.className="primary";b.textContent="連線到 "+p.name;b.onclick=()=>{initAudio();useKey(p)};x.className="plain";x.textContent="移除";x.setAttribute("aria-label","移除 "+p.name);
+ x.onclick=()=>{if(confirm(`不再記住「${p.name}」？之後要重新掃描 QR 碼才能連線。`)){pcs=pcs.filter(q=>q!==p);savePcs()}};d.append(b,x);return d}))}
+const busy=on=>document.querySelectorAll("#saved button").forEach(b=>b.disabled=on);
+async function useKey(p,quiet){if(!DIRECT)$("code").value=p.id;const ok=await connect(false,p.key);
+ if(!ok&&$("err").textContent.includes("密碼不正確")){pcs=pcs.filter(q=>q!==p);savePcs();err(quiet?"":"電腦已不再記住這支裝置，請重新掃描電腦上的 QR 碼")}return ok}
+$("other").onclick=()=>{$("byPw").hidden=!$("byPw").hidden};
+const err=m=>{$("err").textContent=m;$("err").hidden=!m},note2=m=>err(m),note=(m,ms)=>{$("note").textContent=m;$("note").hidden=!m;clearTimeout(note.t);if(ms)note.t=setTimeout(()=>note(""),ms)};
 
 /* ===== 連線 ===== */
 class Link{
@@ -191,20 +206,22 @@ class Link{
    if(d.t==="pong")continue;if(d.t==="bye"){this.end(d.why||"連線已結束");return}}on(k,d)}}catch(e){this.end(e.message,true)}}
  end(why,lost){if(this.done)return;this.done=true;try{this.w.close()}catch{}if(this.want){this.want.no(Error(why))}if(this.onend)this.onend(why,lost)}
 }
-async function connect(re){err("");$("go").disabled=true;$("go").textContent="連線中…";const L=new Link(),name=$("nm").value.trim()||"瀏覽器";
- try{if(!re){if(!$("pw").value.trim())throw Error("請輸入密碼");lastPw=$("pw").value;token=""}
+async function connect(re,key){err("");busy(true);if(key)note2("連線中…");$("go").disabled=true;$("go").textContent="連線中…";const L=new Link(),name=$("nm").value.trim()||"瀏覽器";
+ try{if(!re){if(!key&&!$("pw").value.trim())throw Error("請輸入密碼");lastPw=key||$("pw").value;token=""}
   await L.open();const h=await L.hello(lastPw,name);store.set("nm",name);if(!DIRECT){store.set("code",$("code").value);store.set("rk",$("rk").value)}
   let dev=store.get("dev"+h.id);if(!dev){dev=hex(rnd(32));store.set("dev"+h.id,dev)}
-  S={L,perms:{},me:false,mons:[],mon:0,cw:0,ch:0,name:h.name,q:Promise.resolve(),live:false};L.onend=ended;L.loop(message);L.send({t:"request",token,dev,kind:"web"});
-  S.ping=setInterval(()=>L.send({t:"ping",ts:0}),3000);$("go").textContent="等待電腦按「允許」…";return true
- }catch(e){L.done=true;try{L.w.close()}catch{}if(!re)err(e.message);$("go").disabled=false;$("go").textContent="連線";return false}}
+  S={L,perms:{},me:false,mons:[],mon:0,cw:0,ch:0,name:h.name,id:h.id,q:Promise.resolve(),live:false};L.onend=ended;L.loop(message);L.send({t:"request",token,dev,kind:"web",mem:true});
+  S.ping=setInterval(()=>L.send({t:"ping",ts:0}),3000);if(!key)$("go").textContent="等待電腦按「允許」…";return true
+ }catch(e){L.done=true;try{L.w.close()}catch{}busy(false);if(!re)err(e.message);$("go").disabled=false;$("go").textContent="連線";return false}}
 $("f").onsubmit=e=>{e.preventDefault();initAudio();connect()};
 /* 掃 QR 碼進來：密碼在網址 # 後面（不會送到伺服器），直接連線 */
 addEventListener("hashchange",()=>{if(location.hash.length>1)location.reload()});
-if(frag.get("p"))addEventListener("load",()=>{$("pw").value=frag.get("p");connect().then(()=>{if($("err").textContent.includes("密碼不正確")){$("pw").value="";err("這個 QR 碼已經過期，請重新掃描電腦上的 QR 碼")}})});
-async function ended(why,lost){const was=S&&S.live;clearInterval(S&&S.ping);$("go").disabled=false;$("go").textContent="連線";
+addEventListener("load",async()=>{drawPcs();if(!frag.get("p"))return;
+ const p=DIRECT?null:pcs.find(q=>q.id===frag.get("c"));if(p&&(await useKey(p,true)||!$("err").hidden&&$("err").textContent))return;
+ $("byPw").hidden=false;$("pw").value=frag.get("p");await connect();if($("err").textContent.includes("密碼不正確")){$("pw").value="";err("這個 QR 碼已經過期，請重新掃描電腦上的 QR 碼")}});
+async function ended(why,lost){busy(false);const was=S&&S.live;clearInterval(S&&S.ping);$("go").disabled=false;$("go").textContent="連線";
  if(was&&lost){for(let i=1;i<=8;i++){note(`網路中斷，正在重新連線…（第 ${i} 次）`);await new Promise(r=>setTimeout(r,2000));if(await connect(true))return}}
- extOn=false;$("bExt").classList.remove("on");$("desk").hidden=true;$("login").hidden=false;$("pw").value="";err(why||"連線已結束")}
+ extOn=false;$("bExt").classList.remove("on");$("desk").hidden=true;$("login").hidden=false;$("pw").value="";drawPcs();err(why||"連線已結束")}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S&&S.live&&S.L.w.readyState>1)S.L.end("連線中斷",true)});
 
 /* ===== 收訊息、畫面 ===== */
@@ -213,8 +230,9 @@ function message(k,d){
  if(k===70){const b=d.slice();S.q=S.q.then(()=>frame(b)).catch(()=>{});return}
  if(k===65){play(d);return}
  if(k!==74)return;
- if(d.t==="start"){token=d.token;S.live=true;S.perms=d.perms;S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
+ if(d.t==="start"){token=d.token;busy(false);if(d.key){lastPw=d.key;pcs=[{id:S.id,name:S.name,key:d.key},...pcs.filter(p=>p.id!==S.id)].slice(0,12);savePcs()}S.live=true;S.perms=d.perms;S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
   $("go").textContent="連線";$("go").disabled=false;note(d.perms.input?"已連線到 "+S.name:"對方只開放觀看",2500);sndOn&&S.L.send({t:"audio",on:true});S.ext=-1;$("bExt").hidden=!d.perms.input||!("can_ext"in d);mons();fit();if(extOn)setTimeout(()=>extSend(true),600)}
+ else if(d.t==="waiting"){if(!$("saved").hidden)err("等待電腦按「允許」…")}
  else if(d.t==="monitors"){S.mons=d.list;S.mon=d.mon;S.ext="ext"in d?d.ext:-1;mons()}
  else if(d.t==="ext"){const was=extOn;extOn=d.on;$("bExt").classList.toggle("on",extOn);if(d.err)note(d.err,8000);
   else if(extOn&&!was){padWas=pad;pad=false;modeLbl();note("這支裝置已成為電腦的延伸螢幕，可以把電腦上的視窗拖過來；在這裡點哪裡就按哪裡",6000)}if(!extOn&&was){pad=padWas;modeLbl();fit()}}
