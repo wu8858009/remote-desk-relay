@@ -321,11 +321,11 @@ let Q={q:"auto",s:1};try{Q=Object.assign(Q,JSON.parse(store.get("q")||"{}"))}cat
 function qDraw(){const m=S&&S.mons&&S.mon>=0&&S.mons[S.mon],row=(el,k,list)=>$(el).replaceChildren(...list.map(([v,t,n])=>{const b=document.createElement("button"),s=document.createElement("small");b.type="button";b.textContent=t;s.textContent=n;b.append(s);b.classList.toggle("on",Q[k]===v);
   b.onclick=()=>{Q[k]=v;store.set("q",JSON.stringify(Q));S.L.send({t:"quality",...Q});qDraw()};return b}));
  const px=k=>m?`${Math.floor(m[m.length-2]*k/2)*2}×${Math.floor(m[m.length-1]*k/2)*2}`:"";
- row("qRes","s",[[1,"原始",px(1)],[.75,"75%",px(.75)],[.5,"50%",px(.5)]]);row("qMode","q",[["auto","自動","依網路調整"],["sharp","清晰","文字清楚"],["smooth","流暢","最省流量"]])}
+ row("qRes","s",[[1,"原始",px(1)],[.75,"75%",px(.75)],[.5,"50%",px(.5)]]);row("qMode","q",[["auto","自動","停住變清楚"],["sharp","清晰","捲動也清楚"],["smooth","流暢","較模糊最省"]])}
 function qSet(can){$("bQ").hidden=!can;if(can&&(Q.q!=="auto"||Q.s!==1))S.L.send({t:"quality",...Q})}
 $("bQ").onclick=()=>{const on=$("qBox").hidden;if(on)qDraw();$("qBox").hidden=!on;$("bQ").classList.toggle("on",on)};
 for(const t of["pointerdown","pointermove","pointerup","wheel"])$("qBox").addEventListener(t,e=>e.stopPropagation());
-setInterval(()=>{if(!$("qBox").hidden)$("qInfo").textContent=`每秒 ${stat.n} 張　延遲 ${Math.round(stat.ms)} 毫秒　${(stat.b/1024).toFixed(0)} KB/s`+(VID?"":"　（此網頁不支援影片加速）");stat.n=stat.b=0},1000);
+setInterval(()=>{if(!$("qBox").hidden)$("qInfo").textContent=`目前 ${S?S.cw+"×"+S.ch:""}　每秒 ${stat.n} 張　延遲 ${Math.round(stat.ms)} 毫秒　${(stat.b/1024).toFixed(0)} KB/s`+(VID?"":"　（此網頁不支援影片加速）");stat.n=stat.b=0},1000);
 /* 檢視：z 縮放、ox/oy 位移 */
 const view=$("view"),cur={x:.5,y:.5};let z=1,ox=0,oy=0,z0=1;
 function fit(){const r=view.getBoundingClientRect();if(!S||!S.cw||!r.width)return;z0=Math.min(r.width/S.cw,r.height/S.ch);z=z0;place()}
