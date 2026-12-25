@@ -44,6 +44,9 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
 .bar button{flex:0 0 auto;min-width:46px;height:42px;padding:0 12px;border:1px solid #48545f;border-radius:8px;background:#303a44;color:#f1f5f8;font-size:15px}
 .bar button.on{background:var(--accent);border-color:#5bb0c9}
 .bar button.stop{background:#a4261e;border-color:#c5524b;margin-left:auto;position:sticky;right:0;box-shadow:-8px 0 8px #222a32}
+#wall{position:fixed;inset:0;z-index:5;overflow-y:auto;background:var(--bg);color:var(--ink);padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+#wall header{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:18px}#wall header button{height:44px;padding:0 18px;border:1px solid #8b98a4;border-radius:8px;background:#fff;font-size:15px}#wall p{margin:6px 0 12px;font-size:14px;color:var(--muted)}
+#wallG{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}.wt{padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:left;font-size:15px;color:var(--ink)}.wt span{display:block;position:relative;aspect-ratio:16/9;background:#1d2730;border-radius:4px;overflow:hidden}.wt canvas{width:100%;height:100%;object-fit:contain;display:block}.wt i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;font-style:normal;color:#fff;background:#1d2730cc}.wt i:empty{display:none}.wt b{display:block;padding:8px 4px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pane{position:absolute;inset:0;z-index:4;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding:12px;gap:10px;touch-action:auto;user-select:text;-webkit-user-select:text}
 .pane header{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:18px}.pane header button{height:42px;padding:0 16px;border:1px solid #8b98a4;border-radius:8px;background:#fff;font-size:15px}
 .pane p{margin:0;overflow-wrap:anywhere;font-size:14px;color:var(--muted)}.pane .two{display:flex;gap:8px}.pane .two>*{flex:1;min-width:0}.act{min-height:48px;border:1px solid #8b98a4;border-radius:8px;background:#fff;font-size:15px;padding:6px 8px}.act.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.act.on{background:#d3e8ef;border-color:var(--accent)}.act.warn{color:#a4261e;border-color:#c5524b}
@@ -59,7 +62,7 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
 <body>
 <div id="login"><form id="f" autocomplete="on">
  <h1>遠端連線桌面</h1>
- <div id="saved" hidden><p class="muted">連線過的電腦，按一下就能連。</p><div id="pcs"></div><button type="button" class="plain" id="other">用密碼連線</button><button type="button" class="plain" id="toApp" hidden>裝成 App</button></div>
+ <div id="saved" hidden><p class="muted">連線過的電腦，按一下就能連。</p><div id="pcs"></div><button type="button" class="plain" id="toWall" hidden>同時看全部電腦</button><button type="button" class="plain" id="other">用密碼連線</button><button type="button" class="plain" id="toApp" hidden>裝成 App</button></div>
  <div id="byPw">
  <p class="muted" id="intro">輸入電腦畫面上的密碼，就能在這裡看畫面並操作。</p>
  <div id="relayBox">
@@ -76,6 +79,7 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
  <div id="guide" hidden><b>加入主畫面</b><ol id="steps"></ol><p>打開後會直接看到「連線到…」，金鑰已經一起帶過去。請不要把這個圖示或網址分享給別人。</p>
   <button type="button" class="plain" id="copy">App 裡沒有電腦？按這裡複製設定</button><button type="button" class="plain" id="guideX">完成</button></div>
 </form></div>
+<div id="wall" hidden><header>全部電腦<button type="button" id="wallX">返回</button></header><p>畫面約每秒更新一次。按一下就能操作那台電腦。</p><div id="wallG"></div></div>
 <div id="desk" hidden>
  <div id="view" tabindex="0" aria-label="遠端畫面"><canvas id="cv" width="1" height="1"></canvas>
   <svg id="ptr" viewBox="0 0 20 20" hidden><path d="M2 1l0 15 4-4 3 7 3-1-3-7 6 0z" fill="#fff" stroke="#000" stroke-width="1.2"/></svg>
@@ -215,7 +219,7 @@ let S=null,token="",lastPw="";
 /* 連線過的電腦：[{id,name,key}]，金鑰是電腦在「允許」時發給這支裝置的 */
 let pcs=[];try{pcs=JSON.parse(store.get("pcs")||"[]")}catch{}
 const savePcs=()=>{store.set("pcs",JSON.stringify(pcs));drawPcs()};
-function drawPcs(pw){$("saved").hidden=!pcs.length;$("byPw").hidden=!!pcs.length&&!pw;$("pcs").replaceChildren(...pcs.map(p=>{const d=document.createElement("div"),b=document.createElement("button"),x=document.createElement("button");
+function drawPcs(pw){$("toWall").hidden=DIRECT||pcs.length<2;$("saved").hidden=!pcs.length;$("byPw").hidden=!!pcs.length&&!pw;$("pcs").replaceChildren(...pcs.map(p=>{const d=document.createElement("div"),b=document.createElement("button"),x=document.createElement("button");
  d.className="pc";b.type=x.type="button";b.className="primary";b.textContent="連線到 "+p.name;b.onclick=()=>{initAudio();useKey(p)};x.className="plain";x.textContent="移除";x.setAttribute("aria-label","移除 "+p.name);
  x.onclick=()=>{if(confirm(`不再記住「${p.name}」？之後要重新掃描 QR 碼才能連線。`))drop(p)};d.append(b,x);return d}))}
 const busy=on=>document.querySelectorAll("#saved button").forEach(b=>b.disabled=on);
@@ -266,8 +270,8 @@ async function resume(b){const p=pcs.find(q=>q.id===b.id);if(!p)return;if(!DIREC
 /* ===== 連線 ===== */
 class Link{
  constructor(){this.buf=[];this.len=0;this.want=null;this.tx=0;this.rx=0;this.done=false}
- open(){return new Promise((ok,no)=>{const w=this.w=new WebSocket(location.origin.replace(/^http/,"ws")+"/ws");w.binaryType="arraybuffer";
-  w.onopen=()=>{if(DIRECT)ok();else w.send(JSON.stringify({role:"join",key:RK,code:$("code").value.replace(/\D/g,"")}))};
+ open(code){return new Promise((ok,no)=>{const w=this.w=new WebSocket(location.origin.replace(/^http/,"ws")+"/ws");w.binaryType="arraybuffer";
+  w.onopen=()=>{if(DIRECT)ok();else w.send(JSON.stringify({role:"join",key:RK,code:(code||$("code").value).replace(/\D/g,"")}))};
   w.onmessage=e=>{if(typeof e.data==="string"){const m=JSON.parse(e.data);m.ok?ok():no(Error(m.error||"中繼伺服器拒絕連線"));return}this.push(new Uint8Array(e.data))};
   w.onerror=()=>no(Error("連不上電腦，請確認在同一個網路，或中繼伺服器是否正常"));w.onclose=()=>{no(Error("連線已關閉"));this.end("連線中斷",true)}})}
  push(b){this.buf.push(b);this.len+=b.length;this.pump()}
@@ -311,6 +315,26 @@ async function ended(why,lost){busy(false);const was=S&&S.live;clearInterval(S&&
  extOn=false;$("bExt").classList.remove("on");$("qBox").hidden=true;$("bQ").classList.remove("on");$("tip").hidden=true;pane();fLost();$("desk").hidden=true;$("login").hidden=false;$("pw").value="";drawPcs();err(why||"連線已結束");setTimeout(upd,1500)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S&&S.live&&S.L.w.readyState>1)S.L.end("連線中斷",true)});
 
+/* ===== 同時看全部電腦：每台一條只看小圖的連線；離開畫面就全部結束 ===== */
+let wall=null;
+function wallOpen(){wallClose();$("wall").hidden=false;$("login").hidden=true;const W=wall={on:true,links:new Set()};
+ $("wallG").replaceChildren(...pcs.map((p,i)=>{const b=document.createElement("button"),s=document.createElement("span"),c=document.createElement("canvas"),t=document.createElement("i"),n=document.createElement("b");b.type="button";b.className="wt";c.width=c.height=1;n.textContent=p.name;t.textContent="正在連線…";s.append(c,t);b.append(s,n);
+  b.onclick=()=>{initAudio();wallClose();useKey(p)};setTimeout(()=>wallRun(W,p,c,t),i*400);return b}))}
+function wallClose(){if(wall){wall.on=false;for(const L of wall.links)L.end("");wall=null}if(!$("wall").hidden){$("wall").hidden=true;$("login").hidden=false}}
+async function wallRun(W,p,c,t){while(W.on){const L=new Link();W.links.add(L);let why="",stop=false;
+  try{await L.open(p.id);const h=await L.hello(p.key,$("nm").value.trim()||"瀏覽器");if(!W.on)break;
+   await new Promise(done=>{let q=Promise.resolve();L.onend=w=>{why=why||w;done()};
+    L.loop((k,d)=>{if(k===74){if(d.t==="start"){if(d.use!=="wall"){why="電腦要先更新到 v3.1";stop=true;L.send({t:"bye",why:""});L.end("")}else t.textContent=""}else if(d.t==="waiting"){why="電腦要先更新到 v3.1";stop=true;L.end("")}else if(d.t==="blocked")t.textContent=d.on?"電腦在鎖定或權限詢問畫面":""}
+     else if(k===70){const b=d.slice();q=q.then(async()=>{const v=new DataView(b.buffer),w=v.getUint16(4),g=v.getUint16(6),m=await createImageBitmap(new Blob([b.subarray(22,22+v.getUint32(18))],{type:"image/jpeg"}));if(c.width!==w||c.height!==g){c.width=w;c.height=g}c.getContext("2d").drawImage(m,0,0);m.close();L.send({t:"ack",id:v.getUint32(0)})}).catch(()=>{})}});
+    L.send({t:"request",token:"",dev:store.get("dev"+h.id),kind:"web",mem:false,h264:false,use:"wall"})})}
+  catch(e){why=e.message;stop=why.includes("不正確")}
+  L.done=true;try{L.w.close()}catch{}W.links.delete(L);if(!W.on)return;
+  t.textContent=why.includes("密碼不正確")?"電腦已不再記住這支裝置，請重新掃描 QR 碼":stop?why:why.includes("不在線上")||why.includes("離線")?"不在線上":why||"連線中斷";if(stop)return;
+  for(let i=0;i<30&&W.on;i++)await new Promise(r=>setTimeout(r,1000));if(W.on)t.textContent="正在連線…"}}
+$("toWall").onclick=wallOpen;$("wallX").onclick=wallClose;
+/* 切到別的 App 就停，回來再接，省流量 */
+let wallWas=false;document.addEventListener("visibilitychange",()=>{if(document.hidden){wallWas=!!wall;if(wall){wall.on=false;for(const L of wall.links)L.end("");wall=null}}else if(wallWas){wallWas=false;if(!$("wall").hidden)wallOpen()}});
+
 /* ===== 收訊息、畫面 ===== */
 const cv=$("cv"),g=cv.getContext("2d",{alpha:false});
 function message(k,d){
@@ -331,6 +355,7 @@ function message(k,d){
  else if(d.t==="ls_r")fShow(d)
  else if(d.t==="fbegin"||d.t==="fend"||d.t==="fdone"||d.t==="fcancel")fMsg(d)
  else if(d.t==="power")power(d)
+ else if(d.t==="print"){tip("要列印："+d.name,"開啟文件",()=>{$("tip").hidden=true;if($("fBox").hidden){pane("fBox");fOpen("")}fGet({n:d.name,s:d.size,p:d.path})},60000)}
  else if(d.t==="ctl"){S.me=d.me;$("bCtl").hidden=d.me||!S.perms.input;if(!d.me&&S.perms.input)note(d.who?`目前由「${d.who}」操作`:"目前沒有人操作，可按「取得操作」",4000)}
  else if(d.t==="cur"){if(!mine()){cur.x=d.x/65535;cur.y=d.y/65535;ptr()}}
  else if(d.t==="blocked")note(d.on?"電腦正在顯示系統安全畫面，請在電腦前處理":"")
@@ -463,7 +488,7 @@ function fMsg(d){if(d.t==="fdone"){const o=fOut.get(d.xid);if(o)d.ok?o.ok():(o.b
  if(d.t==="fcancel"){const o=fOut.get(d.xid);if(o&&!o.bad)o.bad="電腦停止接收";return}
  if(d.t==="fbegin"){const j=fReq.get(d.req);if(!j){S.L.send({t:"fcancel",xid:d.xid});return}fReq.delete(d.req);fInn.set(d.xid,{j,size:d.size,got:0,parts:[],name:d.rel.split(/[\\/]/).pop(),last:0});if(d.ask)S.L.send({t:"fgo",xid:d.xid,off:0,h:""});return}
  const f=fInn.get(d.xid);if(!f)return;fInn.delete(d.xid);const ok=d.ok&&f.got===f.size;S.L.send({t:"fdone",xid:d.xid,ok,err:ok?"":"檔案不完整"});if(!ok){f.j.set("下載失敗："+(d.err||"檔案不完整"));return}
- const file=new File(f.parts,f.name,{type:MIME[f.name.split(".").pop().toLowerCase()]||"application/octet-stream"});f.j.set("下載完成 "+size(f.size));f.j.btn("儲存",()=>fSave(file));if(!IOS&&!/Android/.test(navigator.userAgent))fSave(file)}
+ const file=new File(f.parts,f.name,{type:MIME[f.name.split(".").pop().toLowerCase()]||"application/octet-stream"});f.j.set("下載完成 "+size(f.size));f.j.btn(IOS?"儲存／列印":"儲存",()=>fSave(file));if(!IOS&&!/Android/.test(navigator.userAgent))fSave(file)}
 const MIME={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",heic:"image/heic",webp:"image/webp",mp4:"video/mp4",mov:"video/quicktime",mp3:"audio/mpeg",m4a:"audio/mp4",pdf:"application/pdf",txt:"text/plain",csv:"text/csv",zip:"application/zip",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
 function fData(d){const x=new DataView(d.buffer,d.byteOffset,4).getUint32(0),f=fInn.get(x);if(!f)return;f.parts.push(d.subarray(4));f.got+=d.length-4;if(performance.now()-f.last>200){f.last=performance.now();f.j.set("下載 "+Math.floor(f.got/Math.max(1,f.size)*100)+"%")}}
 /* 手機用系統的分享選單存到「照片」或「檔案」；其他瀏覽器直接下載 */
@@ -475,13 +500,13 @@ function fLost(){for(const o of fOut.values()){o.bad="連線中斷";o.no(Error(o
 let cImgB=null;
 $("bClip").onclick=()=>{if(pane("cBox"))S.L.send({t:"clipget"})};
 function cSet(t,img){cImgB=img||null;$("cTxt").value=t;$("cTxt").hidden=!!img;$("cImg").hidden=!img;if(img){URL.revokeObjectURL($("cImg").src);$("cImg").src=URL.createObjectURL(img)}}
-function tip(t){if(!$("cBox").hidden)return;$("tipT").textContent=t;$("tip").hidden=false;clearTimeout(tip.t);tip.t=setTimeout(()=>$("tip").hidden=true,9000)}
+function tip(t,label,fn,ms){if(!fn&&!$("cBox").hidden)return;$("tipT").textContent=t;$("tipB").textContent=label||"複製到手機";$("tipB").onclick=fn||cCopy;$("tip").hidden=false;clearTimeout(tip.t);tip.t=setTimeout(()=>$("tip").hidden=true,ms||9000)}
 function clipText(t,got){if(got&&!t){if(!cImgB&&!$("cTxt").value)note("電腦的剪貼簿目前沒有文字或圖片",2500);return}cSet(t);if(!got)tip("電腦複製了："+t.trim().slice(0,60))}
 function clipImg(b){cSet("",new Blob([b],{type:"image/png"}));tip("電腦複製了圖片")}
 async function cCopy(){try{if(cImgB){await navigator.clipboard.write([new ClipboardItem({"image/png":cImgB})])}else{const t=$("cTxt").value;if(!t){note("沒有內容可以複製",2000);return}
    if(navigator.clipboard)await navigator.clipboard.writeText(t);else{const h=$("cTxt").hidden,p=$("cBox").hidden;$("cBox").hidden=$("cTxt").hidden=false;$("cTxt").select();document.execCommand("copy");$("cTxt").hidden=h;$("cBox").hidden=p}}note("已複製到手機",2000);$("tip").hidden=true}
  catch{note(cImgB?"這個瀏覽器不能複製圖片，請長按圖片儲存":"無法複製，請長按文字自行複製",4000);if($("cBox").hidden)pane("cBox")}}
-$("cCopy").onclick=$("tipB").onclick=cCopy;$("cGet").onclick=()=>S.L.send({t:"clipget"});
+$("cCopy").onclick=cCopy;$("cGet").onclick=()=>S.L.send({t:"clipget"});
 $("cRead").onclick=async()=>{try{if(navigator.clipboard.read){for(const i of await navigator.clipboard.read()){if(i.types.includes("image/png")){cSet("",await i.getType("image/png"));return}if(i.types.includes("text/plain")){cSet(await(await i.getType("text/plain")).text());return}}note("手機的剪貼簿沒有文字或圖片",2500)}else cSet(await navigator.clipboard.readText())}
  catch{const t=prompt("長按這裡，選「貼上」");if(t)cSet(t)}};
 $("cPut").onclick=async()=>{if(cImgB)S.L.bin(67,new Uint8Array(await cImgB.arrayBuffer()));else if($("cTxt").value)S.L.send({t:"clip",text:$("cTxt").value});else{note("還沒有內容",2000);return}note("已放進電腦剪貼簿，可以在電腦按 Ctrl+V",3000)};
