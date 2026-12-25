@@ -56,7 +56,7 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
   <textarea id="kb" aria-label="鍵盤輸入" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea></div>
  <div class="bar" id="keys" hidden></div>
  <div class="bar" id="tools">
-  <button id="bKb">鍵盤</button><button id="bMode">觸控板</button><button id="bRight">右鍵</button>
+  <button id="bKb">鍵盤</button><button id="bExt">延伸螢幕</button><button id="bMode">觸控板</button><button id="bRight">右鍵</button>
   <button id="bFit">全圖</button><button id="bMon" hidden>螢幕 1</button><button id="bSnd">聲音</button>
   <button id="bPaste">貼上文字</button><button id="bCtl" hidden>取得操作</button><button id="bEnd" class="stop">中斷</button>
  </div>
@@ -201,7 +201,7 @@ async function connect(re){err("");$("go").disabled=true;$("go").textContent="�
 $("f").onsubmit=e=>{e.preventDefault();initAudio();connect()};
 async function ended(why,lost){const was=S&&S.live;clearInterval(S&&S.ping);$("go").disabled=false;$("go").textContent="連線";
  if(was&&lost){for(let i=1;i<=8;i++){note(`網路中斷，正在重新連線…（第 ${i} 次）`);await new Promise(r=>setTimeout(r,2000));if(await connect(true))return}}
- $("desk").hidden=true;$("login").hidden=false;$("pw").value="";err(why||"連線已結束")}
+ extOn=false;$("bExt").classList.remove("on");$("desk").hidden=true;$("login").hidden=false;$("pw").value="";err(why||"連線已結束")}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S&&S.live&&S.L.w.readyState>1)S.L.end("連線中斷",true)});
 
 /* ===== 收訊息、畫面 ===== */
@@ -211,8 +211,10 @@ function message(k,d){
  if(k===65){play(d);return}
  if(k!==74)return;
  if(d.t==="start"){token=d.token;S.live=true;S.perms=d.perms;S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
-  $("go").textContent="連線";$("go").disabled=false;note(d.perms.input?"已連線到 "+S.name:"對方只開放觀看",2500);sndOn&&S.L.send({t:"audio",on:true});mons();fit()}
- else if(d.t==="monitors"){S.mons=d.list;S.mon=d.mon;mons()}
+  $("go").textContent="連線";$("go").disabled=false;note(d.perms.input?"已連線到 "+S.name:"對方只開放觀看",2500);sndOn&&S.L.send({t:"audio",on:true});S.ext=-1;$("bExt").hidden=!d.perms.input||!("can_ext"in d);mons();fit();if(extOn)setTimeout(()=>extSend(true),600)}
+ else if(d.t==="monitors"){S.mons=d.list;S.mon=d.mon;S.ext="ext"in d?d.ext:-1;mons()}
+ else if(d.t==="ext"){const was=extOn;extOn=d.on;$("bExt").classList.toggle("on",extOn);if(d.err)note(d.err,8000);
+  else if(extOn&&!was){padWas=pad;pad=false;modeLbl();note("這支裝置已成為電腦的延伸螢幕，可以把電腦上的視窗拖過來；在這裡點哪裡就按哪裡",6000)}if(!extOn&&was){pad=padWas;modeLbl();fit()}}
  else if(d.t==="ctl"){S.me=d.me;$("bCtl").hidden=d.me||!S.perms.input;if(!d.me&&S.perms.input)note(d.who?`目前由「${d.who}」操作`:"目前沒有人操作，可按「取得操作」",4000)}
  else if(d.t==="cur"){if(!mine()){cur.x=d.x/65535;cur.y=d.y/65535;ptr()}}
  else if(d.t==="blocked")note(d.on?"電腦正在顯示系統安全畫面，請在電腦前處理":"")
@@ -226,7 +228,7 @@ const view=$("view"),cur={x:.5,y:.5};let z=1,ox=0,oy=0,z0=1;
 function fit(){const r=view.getBoundingClientRect();if(!S||!S.cw||!r.width)return;z0=Math.min(r.width/S.cw,r.height/S.ch);z=z0;place()}
 function place(){const r=view.getBoundingClientRect(),w=S.cw*z,h=S.ch*z;ox=w<=r.width?(r.width-w)/2:Math.min(0,Math.max(r.width-w,ox));oy=h<=r.height?(r.height-h)/2:Math.min(0,Math.max(r.height-h,oy));
  cv.style.transform=`translate(${ox}px,${oy}px) scale(${z})`;ptr()}
-function ptr(){$("ptr").toggleAttribute("hidden",!S||!S.cw);if(S)$("ptr").style.transform=`translate(${ox+cur.x*S.cw*z}px,${oy+cur.y*S.ch*z}px)`}
+function ptr(){$("ptr").toggleAttribute("hidden",!S||!S.cw||cur.x<0||cur.x>1||cur.y<0||cur.y>1);if(S)$("ptr").style.transform=`translate(${ox+cur.x*S.cw*z}px,${oy+cur.y*S.ch*z}px)`}
 function zoom(k,x,y){const nz=Math.min(Math.max(z*k,z0),Math.max(3,z0*8));ox=x-(x-ox)*nz/z;oy=y-(y-oy)*nz/z;z=nz;place()}
 function follow(){const r=view.getBoundingClientRect(),x=ox+cur.x*S.cw*z,y=oy+cur.y*S.ch*z,m=50;if(x<m)ox+=m-x;if(x>r.width-m)ox-=x-r.width+m;if(y<m)oy+=m-y;if(y>r.height-m)oy-=y-r.height+m;place()}
 new ResizeObserver(()=>{if(S&&S.cw){const was=z<=z0*1.01,r=view.getBoundingClientRect();z0=Math.min(r.width/S.cw,r.height/S.ch);if(was)z=z0;z=Math.max(z,z0);kbOn?follow():place()}}).observe(view);
@@ -283,8 +285,13 @@ const modeLbl=()=>{$("bMode").textContent=pad?"觸控板":"直接點"};modeLbl()
 $("bMode").onclick=()=>{pad=!pad;store.set("mode",pad?"pad":"touch");modeLbl();note(pad?"觸控板：滑動移動游標，點一下＝左鍵，兩指點＝右鍵，兩指滑＝捲動，點兩下按住＝拖曳":"直接點：點哪裡按哪裡，長按＝右鍵，按住滑動＝拖曳",4500)};
 $("bRight").onclick=()=>click(2);$("bFit").onclick=fit;$("bEnd").onclick=()=>{const L=S.L;S.live=false;L.send({t:"bye",why:"結束連線"});setTimeout(()=>L.end("連線已結束"),200)};
 $("bCtl").onclick=()=>S.L.send({t:"ctl"});
-function mons(){$("bMon").hidden=S.mons.length<2;$("bMon").textContent=S.mon<0?"全部螢幕":"螢幕 "+(S.mon+1)}
+function mons(){$("bMon").hidden=S.mons.length<2;$("bMon").textContent=S.mon<0?"全部螢幕":S.mon===S.ext?"延伸":"螢幕 "+(S.mon+1)}
 $("bMon").onclick=()=>{S.mon=S.mon+1>=S.mons.length?-1:S.mon+1;S.L.send({t:"mon",i:S.mon});mons()};
+/* 延伸螢幕：大小配合這支裝置的畫面；轉向時跟著換 */
+let extOn=false,padWas=true,extWide=null;
+function extSend(on){const r=view.getBoundingClientRect(),k=Math.max(1,720/Math.min(r.width,r.height));extWide=r.width>r.height;S.L.send({t:"ext",on,w:Math.round(r.width*k),h:Math.round(r.height*k)})}
+$("bExt").onclick=()=>{if(kbOn)$("bKb").click();note(extOn?"":"正在開啟延伸螢幕…");extSend(!extOn)};
+let turn=0;addEventListener("resize",()=>{clearTimeout(turn);turn=setTimeout(()=>{const r=view.getBoundingClientRect();if(S&&S.live&&extOn&&!kbOn&&(r.width>r.height)!==extWide)extSend(true)},700)});
 $("bPaste").onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch{t=prompt("把要貼到電腦的文字放在這裡：")||""}if(t&&can())S.L.send({t:"txt",s:t.slice(0,2000)})};
 let AC=null,sndOn=false,next=0;function initAudio(){if(!AC&&window.AudioContext){AC=new AudioContext()}AC&&AC.state==="suspended"&&AC.resume()}
 $("bSnd").onclick=()=>{initAudio();if(!S.perms.audio){note("對方沒有開放聲音",2500);return}sndOn=!sndOn;$("bSnd").classList.toggle("on",sndOn);S.L.send({t:"audio",on:sndOn})};
