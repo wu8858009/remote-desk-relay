@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>遠端連線桌面</title>
+<style>
+:root{--ink:#1d2730;--muted:#5d6b78;--line:#c3ccd4;--accent:#0b6e8f;--bg:#eef2f5}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+ font:16px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei UI",sans-serif;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+#login{height:100%;overflow:auto;display:flex;padding:24px 16px}
+#login form{margin:auto;width:100%;max-width:380px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px}
+h1{font-size:22px;margin:0 0 4px}
+.muted{color:var(--muted);font-size:14px;margin:0 0 16px}
+label{display:block;font-size:14px;margin:12px 0 4px}
+input[type=text],input[type=password]{width:100%;height:46px;padding:0 12px;border:1px solid #8b98a4;border-radius:8px;background:#fff}
+input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offset:1px}
+.primary{width:100%;height:48px;margin-top:18px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:600}
+.primary:disabled{opacity:.6}
+#err{margin-top:14px;padding:10px 12px;border-radius:8px;background:#fff4e0;color:#7a4200;font-size:14px;white-space:pre-line}
+#desk{position:fixed;inset:0;background:#14181d;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
+#view{flex:1;position:relative;overflow:hidden;min-height:0;outline:none}
+#cv{position:absolute;left:0;top:0;transform-origin:0 0}
+#ptr{position:absolute;width:20px;height:20px;left:0;top:0;pointer-events:none}
+#note{position:absolute;left:50%;top:16px;transform:translateX(-50%);max-width:92%;background:#fff;color:var(--ink);padding:8px 14px;border-radius:8px;font-size:14px;white-space:pre-line}
+.bar{display:flex;gap:6px;padding:6px 8px;background:#222a32;overflow-x:auto;scrollbar-width:none}
+#tools{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+.bar button{flex:0 0 auto;min-width:46px;height:42px;padding:0 12px;border:1px solid #48545f;border-radius:8px;background:#303a44;color:#f1f5f8;font-size:15px}
+.bar button.on{background:var(--accent);border-color:#5bb0c9}
+.bar button.stop{background:#a4261e;border-color:#c5524b;margin-left:auto;position:sticky;right:0;box-shadow:-8px 0 8px #222a32}
+#kb{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:.01;border:0;padding:0;font-size:16px;resize:none}
+</style>
+</head>
+<body>
+<div id="login"><form id="f" autocomplete="on">
+ <h1>遠端連線桌面</h1>
+ <p class="muted" id="intro">輸入電腦畫面上的密碼，就能在這裡看畫面並操作。</p>
+ <div id="relayBox">
+  <label for="code">連線代碼</label><input id="code" type="text" inputmode="numeric" placeholder="9 位數" autocomplete="off">
+  <label for="rk">中繼伺服器金鑰</label><input id="rk" type="password" autocomplete="off">
+ </div>
+ <label for="pw">密碼</label><input id="pw" type="password" placeholder="一次性密碼或固定密碼" autocomplete="off" autocapitalize="off">
+ <label for="nm">這支裝置的名稱</label><input id="nm" type="text" maxlength="30">
+ <button class="primary" id="go">連線</button>
+ <div id="err" role="alert" hidden></div>
+</form></div>
+<div id="desk" hidden>
+ <div id="view" tabindex="0" aria-label="遠端畫面"><canvas id="cv" width="1" height="1"></canvas>
+  <svg id="ptr" viewBox="0 0 20 20" hidden><path d="M2 1l0 15 4-4 3 7 3-1-3-7 6 0z" fill="#fff" stroke="#000" stroke-width="1.2"/></svg>
+  <div id="note" role="status" hidden></div>
+  <textarea id="kb" aria-label="鍵盤輸入" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea></div>
+ <div class="bar" id="keys" hidden></div>
+ <div class="bar" id="tools">
+  <button id="bKb">鍵盤</button><button id="bMode">觸控板</button><button id="bRight">右鍵</button>
+  <button id="bFit">全圖</button><button id="bMon" hidden>螢幕 1</button><button id="bSnd">聲音</button>
+  <button id="bPaste">貼上文字</button><button id="bCtl" hidden>取得操作</button><button id="bEnd" class="stop">中斷</button>
+ </div>
+</div>
+<script>
+"use strict";
+const DIRECT=/*DIRECT*/false;
+/* ===== 加密（與電腦端相同的標準演算法；http 網頁不能用 crypto.subtle，所以自行實作） ===== */
+const C=(()=>{
+const te=new TextEncoder(),td=new TextDecoder();
+const cat=(...a)=>{let n=0;for(const x of a)n+=x.length;const o=new Uint8Array(n);n=0;for(const x of a){o.set(x,n);n+=x.length}return o};
+const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
+const unhex=s=>Uint8Array.from(s.match(/../g)||[],x=>parseInt(x,16));
+const K=new Uint32Array(64),H0=new Uint32Array(8);
+{let n=0;const fr=x=>((x-Math.floor(x))*4294967296)>>>0;for(let c=2;n<64;c++){let p=true;for(let i=2;i*i<=c;i++)if(c%i===0){p=false;break}
+ if(p){if(n<8)H0[n]=fr(Math.sqrt(c));K[n++]=fr(Math.cbrt(c))}}}
+function sha256(m){const l=m.length,N=((l+72)>>6)<<6,b=new Uint8Array(N);b.set(m);b[l]=128;const v=new DataView(b.buffer);
+ v.setUint32(N-8,Math.floor(l/536870912));v.setUint32(N-4,(l<<3)>>>0);const h=H0.slice(),w=new Uint32Array(64);
+ for(let o=0;o<N;o+=64){for(let i=0;i<16;i++)w[i]=v.getUint32(o+i*4);
+  for(let i=16;i<64;i++){const x=w[i-15],y=w[i-2];w[i]=w[i-16]+w[i-7]+((x>>>7|x<<25)^(x>>>18|x<<14)^x>>>3)+((y>>>17|y<<15)^(y>>>19|y<<13)^y>>>10)}
+  let [a,B,c,d,e,f,g,q]=h;for(let i=0;i<64;i++){const t=(q+((e>>>6|e<<26)^(e>>>11|e<<21)^(e>>>25|e<<7))+(e&f^~e&g)+K[i]+w[i])|0,
+   u=(((a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10))+(a&B^a&c^B&c))|0;q=g;g=f;f=e;e=(d+t)|0;d=c;c=B;B=a;a=(t+u)|0}
+  h[0]+=a;h[1]+=B;h[2]+=c;h[3]+=d;h[4]+=e;h[5]+=f;h[6]+=g;h[7]+=q}
+ const o=new Uint8Array(32),ov=new DataView(o.buffer);h.forEach((x,i)=>ov.setUint32(i*4,x));return o}
+function hmac(k,m){if(k.length>64)k=sha256(k);const a=new Uint8Array(64).fill(54),b=new Uint8Array(64).fill(92);
+ k.forEach((x,i)=>{a[i]^=x;b[i]^=x});return sha256(cat(b,sha256(cat(a,m))))}
+function hkdf(ikm,salt,info,n){const p=hmac(salt,ikm);let t=new Uint8Array(0),o=new Uint8Array(0);
+ for(let i=1;o.length<n;i++){t=hmac(p,cat(t,info,Uint8Array.of(i)));o=cat(o,t)}return o.slice(0,n)}
+function pbkdf1(pw,salt,n){let o=new Uint8Array(0);for(let i=1;o.length<n;i++)o=cat(o,hmac(pw,cat(salt,Uint8Array.of(0,0,0,i))));return o.slice(0,n)}
+function scrypt(pw,salt,N,r,n){const B=pbkdf1(pw,salt,128*r),W=32*r,dv=new DataView(B.buffer),X=new Uint32Array(W),Y=new Uint32Array(W),V=new Uint32Array(N*W);
+ for(let i=0;i<W;i++)X[i]=dv.getUint32(i*4,true);const s=new Uint32Array(16),x=new Uint32Array(16);
+ function mix(){s.set(X.subarray(W-16));for(let b=0;b<2*r;b++){const p=b*16;for(let i=0;i<16;i++)s[i]^=X[p+i];
+   let x0=s[0],x1=s[1],x2=s[2],x3=s[3],x4=s[4],x5=s[5],x6=s[6],x7=s[7],x8=s[8],x9=s[9],xa=s[10],xb=s[11],xc=s[12],xd=s[13],xe=s[14],xf=s[15],t;
+   for(let i=0;i<4;i++){
+    t=x0+xc|0;x4^=t<<7|t>>>25;t=x4+x0|0;x8^=t<<9|t>>>23;t=x8+x4|0;xc^=t<<13|t>>>19;t=xc+x8|0;x0^=t<<18|t>>>14;
+    t=x5+x1|0;x9^=t<<7|t>>>25;t=x9+x5|0;xd^=t<<9|t>>>23;t=xd+x9|0;x1^=t<<13|t>>>19;t=x1+xd|0;x5^=t<<18|t>>>14;
+    t=xa+x6|0;xe^=t<<7|t>>>25;t=xe+xa|0;x2^=t<<9|t>>>23;t=x2+xe|0;x6^=t<<13|t>>>19;t=x6+x2|0;xa^=t<<18|t>>>14;
+    t=xf+xb|0;x3^=t<<7|t>>>25;t=x3+xf|0;x7^=t<<9|t>>>23;t=x7+x3|0;xb^=t<<13|t>>>19;t=xb+x7|0;xf^=t<<18|t>>>14;
+    t=x0+x3|0;x1^=t<<7|t>>>25;t=x1+x0|0;x2^=t<<9|t>>>23;t=x2+x1|0;x3^=t<<13|t>>>19;t=x3+x2|0;x0^=t<<18|t>>>14;
+    t=x5+x4|0;x6^=t<<7|t>>>25;t=x6+x5|0;x7^=t<<9|t>>>23;t=x7+x6|0;x4^=t<<13|t>>>19;t=x4+x7|0;x5^=t<<18|t>>>14;
+    t=xa+x9|0;xb^=t<<7|t>>>25;t=xb+xa|0;x8^=t<<9|t>>>23;t=x8+xb|0;x9^=t<<13|t>>>19;t=x9+x8|0;xa^=t<<18|t>>>14;
+    t=xf+xe|0;xc^=t<<7|t>>>25;t=xc+xf|0;xd^=t<<9|t>>>23;t=xd+xc|0;xe^=t<<13|t>>>19;t=xe+xd|0;xf^=t<<18|t>>>14}
+   s[0]+=x0;s[1]+=x1;s[2]+=x2;s[3]+=x3;s[4]+=x4;s[5]+=x5;s[6]+=x6;s[7]+=x7;s[8]+=x8;s[9]+=x9;s[10]+=xa;s[11]+=xb;s[12]+=xc;s[13]+=xd;s[14]+=xe;s[15]+=xf;
+   Y.set(s,((b>>1)+(b&1?r:0))*16)}X.set(Y)}
+ for(let i=0;i<N;i++){V.set(X,i*W);mix()}
+ for(let i=0;i<N;i++){const j=(X[W-16]&(N-1))*W;for(let k=0;k<W;k++)X[k]^=V[j+k];mix()}
+ for(let i=0;i<W;i++)dv.setUint32(i*4,X[i],true);return pbkdf1(pw,B,n)}
+const P=(1n<<255n)-19n,md=x=>{x%=P;return x<0n?x+P:x};
+function x25519(k,u){k=k.slice();k[0]&=248;k[31]=k[31]&127|64;const le=b=>BigInt("0x"+hex(b.slice().reverse()));const u2=u.slice();u2[31]&=127;
+ const x1=le(u2)%P,n=le(k);let x2=1n,z2=0n,x3=x1,z3=1n,sw=0n;
+ for(let t=254n;t>=0n;t--){const b=n>>t&1n;if(sw^b){[x2,x3]=[x3,x2];[z2,z3]=[z3,z2]}sw=b;
+  const A=x2+z2,B=x2-z2,AA=A*A%P,BB=B*B%P,E=AA-BB,D=(x3-z3)*A%P,Q=(x3+z3)*B%P;x3=md((D+Q)*(D+Q));z3=md(x1*md((D-Q)*(D-Q)));x2=md(AA*BB);z2=md(E*(AA+121665n*E))}
+ if(sw){[x2,x3]=[x3,x2];[z2,z3]=[z3,z2]}let r=1n,b=z2,e=P-2n;while(e){if(e&1n)r=r*b%P;b=b*b%P;e>>=1n}
+ return unhex(md(x2*r).toString(16).padStart(64,"0")).reverse()}
+function chacha(key,nonce,ctr,data){const S=new Uint32Array(16);S[0]=1634760805;S[1]=857760878;S[2]=2036477234;S[3]=1797285236;
+ const kv=new DataView(key.buffer,key.byteOffset,32),nv=new DataView(nonce.buffer,nonce.byteOffset,12);for(let i=0;i<8;i++)S[4+i]=kv.getUint32(i*4,true);
+ S[12]=ctr;for(let i=0;i<3;i++)S[13+i]=nv.getUint32(i*4,true);const n=data.length,out=new Uint8Array(n),L=n&~63,bk=new Uint8Array(64),bw=new Uint32Array(bk.buffer);
+ let src=data;if(src.byteOffset&3)src=src.slice();const iw=new Uint32Array(src.buffer,src.byteOffset,L>>2),ow=new Uint32Array(out.buffer,0,L>>2);
+ for(let o=0;o<n;o+=64){let a0=S[0],a1=S[1],a2=S[2],a3=S[3],a4=S[4],a5=S[5],a6=S[6],a7=S[7],a8=S[8],a9=S[9],aa=S[10],ab=S[11],ac=S[12],ad=S[13],ae=S[14],af=S[15],t;
+  for(let i=0;i<10;i++){
+   a0=a0+a4|0;t=ac^a0;ac=t<<16|t>>>16;a8=a8+ac|0;t=a4^a8;a4=t<<12|t>>>20;a0=a0+a4|0;t=ac^a0;ac=t<<8|t>>>24;a8=a8+ac|0;t=a4^a8;a4=t<<7|t>>>25;
+   a1=a1+a5|0;t=ad^a1;ad=t<<16|t>>>16;a9=a9+ad|0;t=a5^a9;a5=t<<12|t>>>20;a1=a1+a5|0;t=ad^a1;ad=t<<8|t>>>24;a9=a9+ad|0;t=a5^a9;a5=t<<7|t>>>25;
+   a2=a2+a6|0;t=ae^a2;ae=t<<16|t>>>16;aa=aa+ae|0;t=a6^aa;a6=t<<12|t>>>20;a2=a2+a6|0;t=ae^a2;ae=t<<8|t>>>24;aa=aa+ae|0;t=a6^aa;a6=t<<7|t>>>25;
+   a3=a3+a7|0;t=af^a3;af=t<<16|t>>>16;ab=ab+af|0;t=a7^ab;a7=t<<12|t>>>20;a3=a3+a7|0;t=af^a3;af=t<<8|t>>>24;ab=ab+af|0;t=a7^ab;a7=t<<7|t>>>25;
+   a0=a0+a5|0;t=af^a0;af=t<<16|t>>>16;aa=aa+af|0;t=a5^aa;a5=t<<12|t>>>20;a0=a0+a5|0;t=af^a0;af=t<<8|t>>>24;aa=aa+af|0;t=a5^aa;a5=t<<7|t>>>25;
+   a1=a1+a6|0;t=ac^a1;ac=t<<16|t>>>16;ab=ab+ac|0;t=a6^ab;a6=t<<12|t>>>20;a1=a1+a6|0;t=ac^a1;ac=t<<8|t>>>24;ab=ab+ac|0;t=a6^ab;a6=t<<7|t>>>25;
+   a2=a2+a7|0;t=ad^a2;ad=t<<16|t>>>16;a8=a8+ad|0;t=a7^a8;a7=t<<12|t>>>20;a2=a2+a7|0;t=ad^a2;ad=t<<8|t>>>24;a8=a8+ad|0;t=a7^a8;a7=t<<7|t>>>25;
+   a3=a3+a4|0;t=ae^a3;ae=t<<16|t>>>16;a9=a9+ae|0;t=a4^a9;a4=t<<12|t>>>20;a3=a3+a4|0;t=ae^a3;ae=t<<8|t>>>24;a9=a9+ae|0;t=a4^a9;a4=t<<7|t>>>25}
+  bw[0]=a0+S[0];bw[1]=a1+S[1];bw[2]=a2+S[2];bw[3]=a3+S[3];bw[4]=a4+S[4];bw[5]=a5+S[5];bw[6]=a6+S[6];bw[7]=a7+S[7];bw[8]=a8+S[8];bw[9]=a9+S[9];bw[10]=aa+S[10];bw[11]=ab+S[11];bw[12]=ac+S[12];bw[13]=ad+S[13];bw[14]=ae+S[14];bw[15]=af+S[15];S[12]++;
+  if(o<L){const w=o>>2;for(let i=0;i<16;i++)ow[w+i]=iw[w+i]^bw[i]}else for(let i=o;i<n;i++)out[i]=src[i]^bk[i-o]}
+ return out}
+/* Poly1305：22 位元 × 6，乘積不超過 2^53 */
+function poly(key,ct){const M=4194303,T=4194304,r=new Float64Array(6),h=new Float64Array(6),rb=key.slice(0,16);
+ for(const i of[3,7,11,15])rb[i]&=15;for(const i of[4,8,12])rb[i]&=252;
+ const load=(b,o,a)=>{const w0=b[o]|b[o+1]<<8|b[o+2]<<16|(b[o+3]&0)<<24,_=0;
+  a[0]=(b[o]|b[o+1]<<8|b[o+2]<<16)&M;a[1]=(b[o+2]>>6|b[o+3]<<2|b[o+4]<<10|b[o+5]<<18)&M;a[2]=(b[o+5]>>4|b[o+6]<<4|b[o+7]<<12|b[o+8]<<20)&M;
+  a[3]=(b[o+8]>>2|b[o+9]<<6|b[o+10]<<14)&M;a[4]=(b[o+11]|b[o+12]<<8|b[o+13]<<16)&M;a[5]=(b[o+13]>>6|b[o+14]<<2|b[o+15]<<10)&M};
+ load(rb,0,r);const a=new Float64Array(6),len=ct.length,pad=(16-len%16)%16,tail=new Uint8Array(16);new DataView(tail.buffer).setUint32(8,len%4294967296,true);
+ new DataView(tail.buffer).setUint32(12,Math.floor(len/4294967296),true);const r0=r[0],r1=r[1],r2=r[2],r3=r[3],r4=r[4],r5=r[5],s1=r1*20,s2=r2*20,s3=r3*20,s4=r4*20,s5=r5*20;
+ let h0=0,h1=0,h2=0,h3=0,h4=0,h5=0;
+ const blk=(b,o)=>{load(b,o,a);h0+=a[0];h1+=a[1];h2+=a[2];h3+=a[3];h4+=a[4];h5+=a[5]+262144;
+  let d0=h0*r0+h1*s5+h2*s4+h3*s3+h4*s2+h5*s1,d1=h0*r1+h1*r0+h2*s5+h3*s4+h4*s3+h5*s2,d2=h0*r2+h1*r1+h2*r0+h3*s5+h4*s4+h5*s3,
+   d3=h0*r3+h1*r2+h2*r1+h3*r0+h4*s5+h5*s4,d4=h0*r4+h1*r3+h2*r2+h3*r1+h4*r0+h5*s5,d5=h0*r5+h1*r4+h2*r3+h3*r2+h4*r1+h5*r0,c;
+  c=Math.floor(d0/T);h0=d0-c*T;d1+=c;c=Math.floor(d1/T);h1=d1-c*T;d2+=c;c=Math.floor(d2/T);h2=d2-c*T;d3+=c;c=Math.floor(d3/T);h3=d3-c*T;d4+=c;
+  c=Math.floor(d4/T);h4=d4-c*T;d5+=c;c=Math.floor(d5/T);h5=d5-c*T;h0+=c*20;c=Math.floor(h0/T);h0-=c*T;h1+=c};
+ const full=len&~15;for(let o=0;o<full;o+=16)blk(ct,o);if(pad){const l=new Uint8Array(16);l.set(ct.subarray(full));blk(l,0)}blk(tail,0);
+ let v=0n;for(const x of[h5,h4,h3,h2,h1,h0])v=v*4194304n+BigInt(x);v%=(1n<<130n)-5n;
+ v+=BigInt("0x"+hex(key.slice(16,32).reverse()));v&=(1n<<128n)-1n;return unhex(v.toString(16).padStart(32,"0")).reverse()}
+const nonce=n=>{const b=new Uint8Array(12);const v=new DataView(b.buffer);v.setUint32(8,n%4294967296);v.setUint32(4,Math.floor(n/4294967296));return b};
+function seal(k,n,m){const N=nonce(n),c=chacha(k,N,1,m);return cat(c,poly(chacha(k,N,0,new Uint8Array(32)),c))}
+function open(k,n,b){const N=nonce(n),c=b.subarray(0,b.length-16),t=poly(chacha(k,N,0,new Uint8Array(32)),c);let d=0;for(let i=0;i<16;i++)d|=t[i]^b[c.length+i];
+ if(d)throw Error("資料驗證失敗");return chacha(k,N,1,c)}
+return{te,td,cat,hex,unhex,sha256,hmac,hkdf,scrypt,x25519,seal,open}})();
+if(typeof module!=="undefined")module.exports=C;
+</script>
+<script>
+"use strict";
+if(typeof document!=="undefined"&&document.getElementById("f"))(()=>{
+const $=i=>document.getElementById(i),{te,td,cat,hex,unhex}=C;
+const store={get:k=>{try{return localStorage.getItem(k)||""}catch{return""}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const frag=new URLSearchParams(location.hash.slice(1));if(location.hash)history.replaceState(null,"",location.pathname);
+$("relayBox").hidden=DIRECT;$("code").value=frag.get("c")||store.get("code");$("rk").value=frag.get("k")||store.get("rk");
+$("nm").value=store.get("nm")||(/iPhone/.test(navigator.userAgent)?"iPhone":/iPad/.test(navigator.userAgent)?"iPad":/Android/.test(navigator.userAgent)?"Android 手機":"瀏覽器");
+let S=null,token="",lastPw="";
+const err=m=>{$("err").textContent=m;$("err").hidden=!m},note=(m,ms)=>{$("note").textContent=m;$("note").hidden=!m;clearTimeout(note.t);if(ms)note.t=setTimeout(()=>note(""),ms)};
+
+/* ===== 連線 ===== */
+class Link{
+ constructor(){this.buf=[];this.len=0;this.want=null;this.tx=0;this.rx=0;this.done=false}
+ open(){return new Promise((ok,no)=>{const w=this.w=new WebSocket(location.origin.replace(/^http/,"ws")+"/ws");w.binaryType="arraybuffer";
+  w.onopen=()=>{if(DIRECT)ok();else w.send(JSON.stringify({role:"join",key:$("rk").value.trim(),code:$("code").value.replace(/\D/g,"")}))};
+  w.onmessage=e=>{if(typeof e.data==="string"){const m=JSON.parse(e.data);m.ok?ok():no(Error(m.error||"中繼伺服器拒絕連線"));return}this.push(new Uint8Array(e.data))};
+  w.onerror=()=>no(Error("連不上電腦，請確認在同一個網路，或中繼伺服器是否正常"));w.onclose=()=>{no(Error("連線已關閉"));this.end("連線中斷",true)}})}
+ push(b){this.buf.push(b);this.len+=b.length;this.pump()}
+ pump(){if(this.want&&this.len>=this.want.n){const w=this.want;this.want=null;w.ok(this.take(w.n))}}
+ take(n){let a=this.buf[0];if(a.length>=n){this.buf[0]=a.subarray(n);if(!this.buf[0].length)this.buf.shift();this.len-=n;return a.subarray(0,n)}
+  const o=new Uint8Array(n);let p=0;while(p<n){a=this.buf[0];const k=Math.min(n-p,a.length);o.set(a.subarray(0,k),p);p+=k;if(k===a.length)this.buf.shift();else this.buf[0]=a.subarray(k)}this.len-=n;return o}
+ read(n){return new Promise((ok,no)=>{this.want={n,ok,no};this.pump()})}
+ async pkt(){const h=await this.read(4),n=new DataView(h.buffer,h.byteOffset,4).getUint32(0);if(n>67108864)throw Error("資料異常");return this.read(n)}
+ raw(b){const h=new Uint8Array(4);new DataView(h.buffer).setUint32(0,b.length);if(this.w.readyState===1)this.w.send(cat(h,b))}
+ async hello(pw,name){const raw=(await this.pkt()).slice(),h=JSON.parse(td.decode(raw));if(h.error)throw Error(h.error);if(h.v!==2)throw Error("電腦上的程式版本不同，請更新");
+  const base=new Uint8Array(32);base[0]=9;const priv=rnd(32),pub=C.x25519(priv,base),sh=C.x25519(priv,unhex(h.pub)),tr=C.sha256(cat(raw,pub,te.encode(name)));
+  await new Promise(r=>setTimeout(r,30));
+  const cs=[pw.trim()],nz=pw.replace(/[\s\-－—]/g,"").toUpperCase();if(nz!==cs[0])cs.push(nz);
+  const ks=cs.map(c=>{const o=C.hkdf(cat(sh,C.scrypt(te.encode(c),unhex(h.salt),32768,8,32)),tr,te.encode("rdesk-v1"),128);return[o.slice(0,32),o.slice(32,64),o.slice(64,96),o.slice(96)]});
+  this.raw(te.encode(JSON.stringify({pub:hex(pub),name,c:"cc20",proofs:ks.map(k=>hex(C.hmac(k[2],te.encode("client"))))})));
+  const r=JSON.parse(td.decode(await this.pkt()));if(!r.ok)throw Error(r.error||"密碼不正確");const k=ks[r.which];
+  if(!k||r.proof!==hex(C.hmac(k[3],te.encode("server"))))throw Error("無法確認電腦身分，已中止連線");this.ks=k[0];this.kr=k[1];return h}
+ send(o){if(this.done)return;const m=te.encode(JSON.stringify(o)),b=new Uint8Array(m.length+1);b[0]=74;b.set(m,1);this.raw(C.seal(this.ks,this.tx++,b))}
+ async loop(on){try{for(;;){const p=C.open(this.kr,this.rx++,await this.pkt());let k=p[0],d=p.subarray(1);if(k===74){d=JSON.parse(td.decode(d));if(d.t==="ping"){this.send({t:"pong",ts:d.ts});continue}
+   if(d.t==="pong")continue;if(d.t==="bye"){this.end(d.why||"連線已結束");return}}on(k,d)}}catch(e){this.end(e.message,true)}}
+ end(why,lost){if(this.done)return;this.done=true;try{this.w.close()}catch{}if(this.want){this.want.no(Error(why))}if(this.onend)this.onend(why,lost)}
+}
+async function connect(re){err("");$("go").disabled=true;$("go").textContent="連線中…";const L=new Link(),name=$("nm").value.trim()||"瀏覽器";
+ try{if(!re){if(!$("pw").value.trim())throw Error("請輸入密碼");lastPw=$("pw").value;token=""}
+  await L.open();const h=await L.hello(lastPw,name);store.set("nm",name);if(!DIRECT){store.set("code",$("code").value);store.set("rk",$("rk").value)}
+  let dev=store.get("dev"+h.id);if(!dev){dev=hex(rnd(32));store.set("dev"+h.id,dev)}
+  S={L,perms:{},me:false,mons:[],mon:0,cw:0,ch:0,name:h.name,q:Promise.resolve(),live:false};L.onend=ended;L.loop(message);L.send({t:"request",token,dev,kind:"web"});
+  S.ping=setInterval(()=>L.send({t:"ping",ts:0}),3000);$("go").textContent="等待電腦按「允許」…";return true
+ }catch(e){L.done=true;try{L.w.close()}catch{}if(!re)err(e.message);$("go").disabled=false;$("go").textContent="連線";return false}}
+$("f").onsubmit=e=>{e.preventDefault();initAudio();connect()};
+async function ended(why,lost){const was=S&&S.live;clearInterval(S&&S.ping);$("go").disabled=false;$("go").textContent="連線";
+ if(was&&lost){for(let i=1;i<=8;i++){note(`網路中斷，正在重新連線…（第 ${i} 次）`);await new Promise(r=>setTimeout(r,2000));if(await connect(true))return}}
+ $("desk").hidden=true;$("login").hidden=false;$("pw").value="";err(why||"連線已結束")}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S&&S.live&&S.L.w.readyState>1)S.L.end("連線中斷",true)});
+
+/* ===== 收訊息、畫面 ===== */
+const cv=$("cv"),g=cv.getContext("2d",{alpha:false});
+function message(k,d){
+ if(k===70){const b=d.slice();S.q=S.q.then(()=>frame(b)).catch(()=>{});return}
+ if(k===65){play(d);return}
+ if(k!==74)return;
+ if(d.t==="start"){token=d.token;S.live=true;S.perms=d.perms;S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
+  $("go").textContent="連線";$("go").disabled=false;note(d.perms.input?"已連線到 "+S.name:"對方只開放觀看",2500);sndOn&&S.L.send({t:"audio",on:true});mons();fit()}
+ else if(d.t==="monitors"){S.mons=d.list;S.mon=d.mon;mons()}
+ else if(d.t==="ctl"){S.me=d.me;$("bCtl").hidden=d.me||!S.perms.input;if(!d.me&&S.perms.input)note(d.who?`目前由「${d.who}」操作`:"目前沒有人操作，可按「取得操作」",4000)}
+ else if(d.t==="cur"){if(!mine()){cur.x=d.x/65535;cur.y=d.y/65535;ptr()}}
+ else if(d.t==="blocked")note(d.on?"電腦正在顯示系統安全畫面，請在電腦前處理":"")
+ else if(d.t==="chat")note(d.who+"："+d.text,8000)}
+let movedAt=0;const mine=()=>performance.now()-movedAt<400;
+async function frame(b){const v=new DataView(b.buffer),id=v.getUint32(0),w=v.getUint16(4),h=v.getUint16(6),n=v.getUint16(8);let p=10;const jobs=[];
+ for(let i=0;i<n;i++){const x=v.getUint16(p),y=v.getUint16(p+2),l=v.getUint32(p+8);p+=12;jobs.push(createImageBitmap(new Blob([b.subarray(p,p+l)],{type:"image/jpeg"})).then(m=>[m,x,y]));p+=l}
+ const t=await Promise.all(jobs);if(S.cw!==w||S.ch!==h){cv.width=S.cw=w;cv.height=S.ch=h;fit()}for(const[m,x,y]of t){g.drawImage(m,x,y);m.close()}S.L.send({t:"ack",id})}
+/* 檢視：z 縮放、ox/oy 位移 */
+const view=$("view"),cur={x:.5,y:.5};let z=1,ox=0,oy=0,z0=1;
+function fit(){const r=view.getBoundingClientRect();if(!S||!S.cw||!r.width)return;z0=Math.min(r.width/S.cw,r.height/S.ch);z=z0;place()}
+function place(){const r=view.getBoundingClientRect(),w=S.cw*z,h=S.ch*z;ox=w<=r.width?(r.width-w)/2:Math.min(0,Math.max(r.width-w,ox));oy=h<=r.height?(r.height-h)/2:Math.min(0,Math.max(r.height-h,oy));
+ cv.style.transform=`translate(${ox}px,${oy}px) scale(${z})`;ptr()}
+function ptr(){$("ptr").toggleAttribute("hidden",!S||!S.cw);if(S)$("ptr").style.transform=`translate(${ox+cur.x*S.cw*z}px,${oy+cur.y*S.ch*z}px)`}
+function zoom(k,x,y){const nz=Math.min(Math.max(z*k,z0),Math.max(3,z0*8));ox=x-(x-ox)*nz/z;oy=y-(y-oy)*nz/z;z=nz;place()}
+function follow(){const r=view.getBoundingClientRect(),x=ox+cur.x*S.cw*z,y=oy+cur.y*S.ch*z,m=50;if(x<m)ox+=m-x;if(x>r.width-m)ox-=x-r.width+m;if(y<m)oy+=m-y;if(y>r.height-m)oy-=y-r.height+m;place()}
+new ResizeObserver(()=>{if(S&&S.cw){const was=z<=z0*1.01,r=view.getBoundingClientRect();z0=Math.min(r.width/S.cw,r.height/S.ch);if(was)z=z0;z=Math.max(z,z0);kbOn?follow():place()}}).observe(view);
+
+/* ===== 滑鼠 ===== */
+const can=()=>S&&S.live&&S.me,xy=()=>({x:Math.round(cur.x*65535),y:Math.round(cur.y*65535)});let pend=false;
+const cl=v=>Math.min(1,Math.max(0,v));
+function at(px,py){cur.x=cl((px-ox)/(S.cw*z));cur.y=cl((py-oy)/(S.ch*z));moved()}
+function moved(){movedAt=performance.now();ptr();if(!pend){pend=true;requestAnimationFrame(()=>{pend=false;if(can())S.L.send({t:"m",...xy()})})}}
+function btn(b,d){if(can())S.L.send({t:"b",b,d,...xy()})}
+const click=b=>{btn(b,true);btn(b,false)};
+let pad=store.get("mode")!=="touch",T=new Map(),G=null,lastTap=0,wheelAcc=0;
+const pt=e=>{const r=view.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+function wheel(dy){wheelAcc+=dy*3;const s=Math.trunc(wheelAcc/40);if(s&&can()){wheelAcc-=s*40;S.L.send({t:"w",y:s*40,x:0})}}
+view.addEventListener("pointerdown",e=>{if(!S||!S.cw)return;e.preventDefault();initAudio();if(e.pointerType==="mouse"){view.focus();const p=pt(e);at(p.x,p.y);btn([1,3,2,4,5][e.button]||1,true);view.setPointerCapture(e.pointerId);return}
+ const p=pt(e);T.set(e.pointerId,p);view.setPointerCapture(e.pointerId);
+ if(T.size===1){G={t:performance.now(),s:p,moved:false,drag:false,n:1};if(!pad)at(p.x,p.y);
+  if(pad&&performance.now()-lastTap<280){G.drag=true;btn(1,true)}
+  G.lp=setTimeout(()=>{if(G&&!G.moved&&!G.drag&&G.n===1){G.done=true;click(2);navigator.vibrate&&navigator.vibrate(20)}},550)}
+ else if(T.size===2&&G){clearTimeout(G.lp);if(G.drag){btn(1,false);G.drag=false}G.n=2;const[a,b]=[...T.values()];G.d=Math.hypot(a.x-b.x,a.y-b.y);G.c={x:(a.x+b.x)/2,y:(a.y+b.y)/2};G.kind=""}});
+view.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"){if(S&&S.cw){const p=pt(e);at(p.x,p.y)}return}
+ const o=T.get(e.pointerId);if(!o||!G)return;const p=pt(e),dx=p.x-o.x,dy=p.y-o.y;T.set(e.pointerId,p);
+ if(G.n===1){if(!G.moved&&Math.hypot(p.x-G.s.x,p.y-G.s.y)<6)return;if(!G.moved){G.moved=true;clearTimeout(G.lp);if(!pad&&!G.done&&!G.drag){G.drag=true;at(G.s.x,G.s.y);btn(1,true)}}
+  if(G.done)return;if(pad){const k=1.3*(1+Math.min(1.5,Math.hypot(dx,dy)/14))/z0*(z0/z);cur.x=cl(cur.x+dx*k/S.cw);cur.y=cl(cur.y+dy*k/S.ch);moved();if(z>z0*1.01)follow()}else at(p.x,p.y)}
+ else if(T.size===2){const[a,b]=[...T.values()],d=Math.hypot(a.x-b.x,a.y-b.y),c={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  if(!G.kind){if(Math.abs(d-G.d)>18)G.kind="zoom";else if(Math.hypot(c.x-G.c.x,c.y-G.c.y)>10)G.kind="scroll";else return;G.moved=true}
+  if(G.kind==="zoom"){ox+=c.x-G.c.x;oy+=c.y-G.c.y;zoom(d/G.d,c.x,c.y);G.d=d}else wheel(c.y-G.c.y);G.c=c}});
+function up(e){if(e.pointerType==="mouse"){btn([1,3,2,4,5][e.button]||1,false);return}if(!T.delete(e.pointerId)||!G)return;if(T.size)return;clearTimeout(G.lp);
+ if(G.drag)btn(1,false);if(!G.moved&&!G.done){if(G.n===2)click(2);else if(!G.drag){click(1);lastTap=performance.now()}else click(1)}G=null}
+view.addEventListener("pointerup",up);view.addEventListener("pointercancel",up);view.addEventListener("contextmenu",e=>e.preventDefault());
+view.addEventListener("wheel",e=>{e.preventDefault();if(can())S.L.send({t:"w",y:Math.round(-e.deltaY*(e.deltaMode?40:1)),x:Math.round(e.deltaX)})},{passive:false});
+document.addEventListener("touchmove",e=>{if(!$("desk").hidden&&!e.target.closest(".bar"))e.preventDefault()},{passive:false});
+document.addEventListener("gesturestart",e=>e.preventDefault());
+
+/* ===== 鍵盤 ===== */
+const key=(vk,d,e=false,sc=0)=>{if(can())S.L.send({t:"k",vk,sc,e,d})},tapKey=(vk,e)=>{const m=mods();m.forEach(k=>key(k[0],true,k[1]));key(vk,true,e);key(vk,false,e);m.reverse().forEach(k=>key(k[0],false,k[1]));clearMods()};
+const MOD={Ctrl:[17,false],Alt:[18,false],Shift:[16,false],Win:[91,true]},on=new Set(),mods=()=>[...on].map(k=>MOD[k]);
+function clearMods(){on.clear();document.querySelectorAll("#keys .on").forEach(b=>b.classList.remove("on"))}
+const KEYS=[["Esc",27],["Tab",9],["Ctrl"],["Alt"],["Shift"],["Win"],["←",37,1],["↑",38,1],["↓",40,1],["→",39,1],["Enter",13],["⌫",8],["Del",46,1],["Home",36,1],["End",35,1],["PgUp",33,1],["PgDn",34,1],["F1",112],["F2",113],["F4",115],["F5",116],["F11",122],["F12",123]];
+for(const[t,vk,e]of KEYS){const b=document.createElement("button");b.textContent=t;b.onpointerdown=v=>{v.preventDefault()};b.onclick=()=>{if(vk)tapKey(vk,!!e);else{on.has(t)?on.delete(t):on.add(t);b.classList.toggle("on",on.has(t))}};$("keys").append(b)}
+const kb=$("kb"),SEED="\u200b\u200b\u200b";let kbOn=false,comp=false;const reset=()=>{kb.value=SEED;kb.setSelectionRange(3,3)};
+function type(s){if(!s||!can())return;if(on.size&&s.length===1&&/[a-z0-9 ]/i.test(s))tapKey(s.toUpperCase().charCodeAt(0));else S.L.send({t:"txt",s});clearMods()}
+$("bKb").onclick=()=>{kbOn=!kbOn;$("bKb").classList.toggle("on",kbOn);$("keys").hidden=!kbOn;if(kbOn){reset();kb.focus()}else kb.blur()};
+kb.addEventListener("compositionstart",()=>comp=true);kb.addEventListener("compositionend",e=>{comp=false;type(e.data);reset()});
+kb.addEventListener("input",()=>{if(comp)return;const v=kb.value.replace(/\u200b/g,"");if(v)type(v.replace(/\r\n?/g,"\n"));else if(kb.value.length<3)tapKey(8);reset()});
+/* 電腦瀏覽器的實體鍵盤：用位置碼送出 */
+const SC={Escape:1,Digit1:2,Digit2:3,Digit3:4,Digit4:5,Digit5:6,Digit6:7,Digit7:8,Digit8:9,Digit9:10,Digit0:11,Minus:12,Equal:13,Backspace:14,Tab:15,BracketLeft:26,BracketRight:27,Enter:28,ControlLeft:29,Semicolon:39,Quote:40,Backquote:41,ShiftLeft:42,Backslash:43,Comma:51,Period:52,Slash:53,ShiftRight:54,NumpadMultiply:55,AltLeft:56,Space:57,CapsLock:58,NumLock:69,Numpad7:71,Numpad8:72,Numpad9:73,NumpadSubtract:74,Numpad4:75,Numpad5:76,Numpad6:77,NumpadAdd:78,Numpad1:79,Numpad2:80,Numpad3:81,Numpad0:82,NumpadDecimal:83,F11:87,F12:88},SE={NumpadEnter:28,ControlRight:29,NumpadDivide:53,AltRight:56,Home:71,ArrowUp:72,PageUp:73,ArrowLeft:75,ArrowRight:77,End:79,ArrowDown:80,PageDown:81,Insert:82,Delete:83,MetaLeft:91,MetaRight:92,ContextMenu:93};
+"QWERTYUIOP".split("").forEach((c,i)=>SC["Key"+c]=16+i);"ASDFGHJKL".split("").forEach((c,i)=>SC["Key"+c]=30+i);"ZXCVBNM".split("").forEach((c,i)=>SC["Key"+c]=44+i);for(let i=1;i<11;i++)SC["F"+i]=58+i;
+const phys=d=>e=>{if(e.target!==view)return;const s=SC[e.code],x=SE[e.code];if(s||x){e.preventDefault();key(0,d,!s,s||x)}};view.addEventListener("keydown",phys(true));view.addEventListener("keyup",phys(false));
+view.addEventListener("blur",()=>{if(can())S.L.send({t:"up"})});
+
+/* ===== 按鈕 ===== */
+const modeLbl=()=>{$("bMode").textContent=pad?"觸控板":"直接點"};modeLbl();
+$("bMode").onclick=()=>{pad=!pad;store.set("mode",pad?"pad":"touch");modeLbl();note(pad?"觸控板：滑動移動游標，點一下＝左鍵，兩指點＝右鍵，兩指滑＝捲動，點兩下按住＝拖曳":"直接點：點哪裡按哪裡，長按＝右鍵，按住滑動＝拖曳",4500)};
+$("bRight").onclick=()=>click(2);$("bFit").onclick=fit;$("bEnd").onclick=()=>{const L=S.L;S.live=false;L.send({t:"bye",why:"結束連線"});setTimeout(()=>L.end("連線已結束"),200)};
+$("bCtl").onclick=()=>S.L.send({t:"ctl"});
+function mons(){$("bMon").hidden=S.mons.length<2;$("bMon").textContent=S.mon<0?"全部螢幕":"螢幕 "+(S.mon+1)}
+$("bMon").onclick=()=>{S.mon=S.mon+1>=S.mons.length?-1:S.mon+1;S.L.send({t:"mon",i:S.mon});mons()};
+$("bPaste").onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch{t=prompt("把要貼到電腦的文字放在這裡：")||""}if(t&&can())S.L.send({t:"txt",s:t.slice(0,2000)})};
+let AC=null,sndOn=false,next=0;function initAudio(){if(!AC&&window.AudioContext){AC=new AudioContext()}AC&&AC.state==="suspended"&&AC.resume()}
+$("bSnd").onclick=()=>{initAudio();if(!S.perms.audio){note("對方沒有開放聲音",2500);return}sndOn=!sndOn;$("bSnd").classList.toggle("on",sndOn);S.L.send({t:"audio",on:sndOn})};
+function play(d){if(!AC||!sndOn)return;const v=new DataView(d.buffer,d.byteOffset,d.length),n=d.length>>1,b=AC.createBuffer(1,n,24000),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=v.getInt16(i*2,true)/32768;
+ const s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);const now=AC.currentTime;if(next<now+.02||next>now+.5)next=now+.08;s.start(next);next+=n/24000}
+window.__state=()=>S&&{live:S.live,me:S.me,cw:S.cw,mon:S.mon,z,z0};
+})();
+</script>
+</body>
+</html>
