@@ -1,0 +1,16 @@
+{
+ "name": "遠端連線桌面",
+ "short_name": "遠端桌面",
+ "start_url": "/",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#eef2f5",
+ "theme_color": "#0b6e8f",
+ "icons": [
+  {
+   "src": "/icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

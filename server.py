@@ -112,14 +112,19 @@ async def handler(ws):
         pass
 
 
+FILES = {"/": ("web.html", "text/html; charset=utf-8"), "/icon.png": ("icon.png", "image/png"),
+         "/app.webmanifest": ("app.webmanifest", "application/manifest+json")}
+
+
 def page(conn, req):
     if req.path.split("?")[0] == "/ws":
         return None
     if req.path.split("?")[0] == "/health":
         body, kind = b"ok", "text/plain"
-    elif req.path.split("?")[0] == "/":
-        with open(os.path.join(HERE, "web.html"), "rb") as f:
-            body, kind = f.read(), "text/html; charset=utf-8"
+    elif req.path.split("?")[0] in FILES:
+        name, kind = FILES[req.path.split("?")[0]]
+        with open(os.path.join(HERE, name), "rb") as f:
+            body = f.read()
     else:
         return Response(HTTPStatus.NOT_FOUND, "Not Found", Headers({"Content-Length": "0"}), b"")
     return Response(HTTPStatus.OK, "OK", Headers({

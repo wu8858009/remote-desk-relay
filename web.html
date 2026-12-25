@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="遠端桌面">
+<meta name="theme-color" content="#0b6e8f">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
 <title>遠端連線桌面</title>
 <style>
 :root{--ink:#1d2730;--muted:#5d6b78;--line:#c3ccd4;--accent:#0b6e8f;--bg:#eef2f5}
@@ -24,7 +28,8 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
 .primary:disabled{opacity:.6}
 #rkOk{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:14px;color:var(--muted)}#rkOk button{border:0;background:none;color:var(--accent);padding:10px 0 10px 16px;font-weight:600}
 .pc{display:flex;gap:8px;margin-top:10px}.pc .primary{margin:0;flex:1;min-width:0;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plain{height:48px;padding:0 14px;border:1px solid #8b98a4;border-radius:8px;background:#fff}#other{width:100%;margin-top:18px}
+.plain{height:48px;padding:0 14px;border:1px solid #8b98a4;border-radius:8px;background:#fff}#other,#toApp,#paste,#copy,#guideX{width:100%;margin-top:10px}#other{margin-top:18px}
+#guide{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:8px;font-size:14px}#guide ol{margin:8px 0;padding-left:20px}#guide p{margin:8px 0 0;color:var(--muted)}
 #err{margin-top:14px;padding:10px 12px;border-radius:8px;background:#fff4e0;color:#7a4200;font-size:14px;white-space:pre-line}
 #desk{position:fixed;inset:0;background:#14181d;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
 #view{flex:1;position:relative;overflow:hidden;min-height:0;outline:none}
@@ -42,7 +47,7 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
 <body>
 <div id="login"><form id="f" autocomplete="on">
  <h1>遠端連線桌面</h1>
- <div id="saved" hidden><p class="muted">連線過的電腦，按一下就能連。</p><div id="pcs"></div><button type="button" class="plain" id="other">用密碼連線</button></div>
+ <div id="saved" hidden><p class="muted">連線過的電腦，按一下就能連。</p><div id="pcs"></div><button type="button" class="plain" id="other">用密碼連線</button><button type="button" class="plain" id="toApp" hidden>裝成 App</button></div>
  <div id="byPw">
  <p class="muted" id="intro">輸入電腦畫面上的密碼，就能在這裡看畫面並操作。</p>
  <div id="relayBox">
@@ -54,7 +59,10 @@ input:focus-visible,button:focus-visible{outline:3px solid #7fc0d6;outline-offse
  <label for="nm">這支裝置的名稱</label><input id="nm" type="text" maxlength="30">
  <button class="primary" id="go">連線</button>
  </div>
+ <button type="button" class="plain" id="paste" hidden>貼上瀏覽器的設定</button>
  <div id="err" role="alert" hidden></div>
+ <div id="guide" hidden><b>加入主畫面</b><ol id="steps"></ol><p>打開後會直接看到「連線到…」，金鑰已經一起帶過去。請不要把這個圖示或網址分享給別人。</p>
+  <button type="button" class="plain" id="copy">App 裡沒有電腦？按這裡複製設定</button><button type="button" class="plain" id="guideX">完成</button></div>
 </form></div>
 <div id="desk" hidden>
  <div id="view" tabindex="0" aria-label="遠端畫面"><canvas id="cv" width="1" height="1"></canvas>
@@ -179,11 +187,31 @@ let pcs=[];try{pcs=JSON.parse(store.get("pcs")||"[]")}catch{}
 const savePcs=()=>{store.set("pcs",JSON.stringify(pcs));drawPcs()};
 function drawPcs(pw){$("saved").hidden=!pcs.length;$("byPw").hidden=!!pcs.length&&!pw;$("pcs").replaceChildren(...pcs.map(p=>{const d=document.createElement("div"),b=document.createElement("button"),x=document.createElement("button");
  d.className="pc";b.type=x.type="button";b.className="primary";b.textContent="連線到 "+p.name;b.onclick=()=>{initAudio();useKey(p)};x.className="plain";x.textContent="移除";x.setAttribute("aria-label","移除 "+p.name);
- x.onclick=()=>{if(confirm(`不再記住「${p.name}」？之後要重新掃描 QR 碼才能連線。`)){pcs=pcs.filter(q=>q!==p);savePcs()}};d.append(b,x);return d}))}
+ x.onclick=()=>{if(confirm(`不再記住「${p.name}」？之後要重新掃描 QR 碼才能連線。`))drop(p)};d.append(b,x);return d}))}
 const busy=on=>document.querySelectorAll("#saved button").forEach(b=>b.disabled=on);
 async function useKey(p,quiet){if(!DIRECT)$("code").value=p.id;const ok=await connect(false,p.key);
- if(!ok&&$("err").textContent.includes("密碼不正確")){pcs=pcs.filter(q=>q!==p);savePcs();err(quiet?"":"電腦已不再記住這支裝置，請重新掃描電腦上的 QR 碼")}return ok}
+ if(!ok&&$("err").textContent.includes("密碼不正確")){drop(p);err(quiet?"":"電腦已不再記住這支裝置，請重新掃描電腦上的 QR 碼")}return ok}
 $("other").onclick=()=>{$("byPw").hidden=!$("byPw").hidden};
+/* 裝成 App：iPhone 的主畫面 App 和 Safari 儲存空間是分開的，所以把設定放在網址 # 後面（不會送到伺服器）一起加入主畫面 */
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1,APP=!!navigator.standalone||matchMedia("(display-mode:standalone)").matches;
+if(!IOS){const l=document.createElement("link");l.rel="manifest";l.href="/app.webmanifest";document.head.append(l)}
+const gone=()=>{try{return JSON.parse(store.get("gone")||"[]")}catch{return[]}},drop=p=>{pcs=pcs.filter(q=>q!==p);store.set("gone",JSON.stringify([p.key.slice(0,12),...gone()].slice(0,40)));savePcs()};
+const pack=()=>btoa(String.fromCharCode(...te.encode(JSON.stringify({k:RK,c:$("code").value,n:$("nm").value,p:pcs.map(p=>[p.id,p.name,p.key,store.get("dev"+p.id)])})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+function unpack(t){try{const m=JSON.parse(td.decode(Uint8Array.from(atob(t.trim().replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)))),g=gone();
+  if(!DIRECT){if(!RK&&m.k){keepRk(String(m.k));rkForm(false)}if(!$("code").value&&m.c){$("code").value=m.c;store.set("code",m.c)}}
+  if(!store.get("nm")&&m.n){store.set("nm",m.n);$("nm").value=m.n}
+  for(const[id,name,key,dev]of m.p)if(id&&key&&dev&&!g.includes(key.slice(0,12))&&!pcs.some(q=>q.id===id)){store.set("dev"+id,dev);pcs.push({id,name,key})}
+  savePcs();return true}catch{return false}}
+if(frag.get("a"))unpack(frag.get("a"));
+let ask=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e});
+$("toApp").hidden=APP;$("paste").hidden=!APP;
+$("toApp").onclick=async()=>{if(ask){ask.prompt();await ask.userChoice;ask=null;return}
+ if(IOS)history.replaceState(null,"",location.pathname+"#a="+pack());
+ $("steps").replaceChildren(...(IOS?["按 Safari 的「分享」按鈕（方框加向上箭頭）","選「加入主畫面」；如果有「以網頁 App 打開」，請保持開啟","按「加入」，之後從主畫面的「遠端桌面」打開"]:["打開瀏覽器右上角的選單","選「安裝應用程式」或「加到主畫面」","之後從主畫面的「遠端桌面」打開"]).map(t=>{const l=document.createElement("li");l.textContent=t;return l}));
+ $("copy").hidden=!IOS;$("guide").hidden=false;$("guide").scrollIntoView()};
+$("guideX").onclick=()=>{$("guide").hidden=true;if(location.hash)history.replaceState(null,"",location.pathname)};
+$("copy").onclick=async()=>{const t=pack();try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();document.execCommand("copy");a.remove()}$("copy").textContent="已複製，請到 App 按「貼上瀏覽器的設定」"};
+$("paste").onclick=()=>{const t=prompt("長按這裡，選「貼上」");if(t)err(unpack(t)?"":"內容不正確，請回瀏覽器重新複製")};
 const err=m=>{$("err").textContent=m;$("err").hidden=!m},note2=m=>err(m),note=(m,ms)=>{$("note").textContent=m;$("note").hidden=!m;clearTimeout(note.t);if(ms)note.t=setTimeout(()=>note(""),ms)};
 
 /* ===== 連線 ===== */
@@ -222,7 +250,7 @@ async function connect(re,key){err("");busy(true);if(key)note2("連線中…");$
  }catch(e){L.done=true;try{L.w.close()}catch{}busy(false);if(!re){err(e.message);if(!DIRECT&&e.message.includes("金鑰不正確")){$("byPw").hidden=false;rkForm(true)}}$("go").disabled=false;$("go").textContent="連線";return false}}
 $("f").onsubmit=e=>{e.preventDefault();initAudio();connect()};
 /* 掃 QR 碼進來：密碼在網址 # 後面（不會送到伺服器），直接連線 */
-addEventListener("hashchange",()=>{if(location.hash.length>1)location.reload()});
+addEventListener("hashchange",()=>{if(location.hash.length>1&&!location.hash.startsWith("#a="))location.reload()});
 addEventListener("load",async()=>{drawPcs();if(!frag.get("p"))return;
  const p=DIRECT?null:pcs.find(q=>q.id===frag.get("c"));if(p&&(await useKey(p,true)||!$("err").hidden&&$("err").textContent))return;
  $("byPw").hidden=false;$("pw").value=frag.get("p");await connect();if($("err").textContent.includes("密碼不正確")){$("pw").value="";err("這個 QR 碼已經過期，請重新掃描電腦上的 QR 碼")}});
