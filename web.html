@@ -199,6 +199,9 @@ async function connect(re){err("");$("go").disabled=true;$("go").textContent="�
   S.ping=setInterval(()=>L.send({t:"ping",ts:0}),3000);$("go").textContent="等待電腦按「允許」…";return true
  }catch(e){L.done=true;try{L.w.close()}catch{}if(!re)err(e.message);$("go").disabled=false;$("go").textContent="連線";return false}}
 $("f").onsubmit=e=>{e.preventDefault();initAudio();connect()};
+/* 掃 QR 碼進來：密碼在網址 # 後面（不會送到伺服器），直接連線 */
+addEventListener("hashchange",()=>{if(location.hash.length>1)location.reload()});
+if(frag.get("p"))addEventListener("load",()=>{$("pw").value=frag.get("p");connect().then(()=>{if($("err").textContent.includes("密碼不正確")){$("pw").value="";err("這個 QR 碼已經過期，請重新掃描電腦上的 QR 碼")}})});
 async function ended(why,lost){const was=S&&S.live;clearInterval(S&&S.ping);$("go").disabled=false;$("go").textContent="連線";
  if(was&&lost){for(let i=1;i<=8;i++){note(`網路中斷，正在重新連線…（第 ${i} 次）`);await new Promise(r=>setTimeout(r,2000));if(await connect(true))return}}
  extOn=false;$("bExt").classList.remove("on");$("desk").hidden=true;$("login").hidden=false;$("pw").value="";err(why||"連線已結束")}
