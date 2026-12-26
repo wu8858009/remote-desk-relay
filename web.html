@@ -11,7 +11,8 @@
 <link rel="icon" href="/icon.png">
 <title>遠端連線桌面</title>
 <style>
-:root{color-scheme:dark;--ink:#e8eef3;--muted:#a3b1be;--line:#2b3641;--edge:#5d6d7b;--accent:#0e7a9d;--link:#56c7e4;--bg:#11161c;--card:#1a2129;--field:#121920;--btn:#27313b}
+:root{color-scheme:dark;--ink:#e8eef3;--muted:#a3b1be;--line:#2b3641;--edge:#5d6d7b;--accent:#0e7a9d;--link:#56c7e4;--bg:#11161c;--card:#1a2129;--field:#121920;--btn:#27313b;--hair:#26303a;--warnbg:#33290f;--warn:#ffc978;--bad:#ff9d94;--sel:#164353;--ok:#6fd08c}
+:root[data-th=light]{color-scheme:light;--ink:#1d2730;--muted:#5d6b78;--line:#d5dce3;--edge:#a9b5c0;--accent:#0b6e8f;--link:#0b6e8f;--bg:#eef2f5;--card:#fff;--field:#fff;--btn:#fff;--hair:#e6ebef;--warnbg:#fff4e0;--warn:#8a4b00;--bad:#a4261e;--sel:#d3e8ef;--ok:#2b7a3d}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
  font:16px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei UI",sans-serif;-webkit-text-size-adjust:100%}
@@ -30,7 +31,7 @@ input:focus-visible,button:focus-visible{outline:3px solid #56c7e4;outline-offse
 .pc{display:flex;gap:8px;margin-top:10px}.pc .primary{margin:0;flex:1;min-width:0;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plain{height:48px;padding:0 14px;border:1px solid var(--edge);border-radius:8px;background:var(--btn)}#other,#toApp,#paste,#copy,#guideX{width:100%;margin-top:10px}#other{margin-top:18px}
 #guide{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:8px;font-size:14px}#guide ol{margin:8px 0;padding-left:20px}#guide p{margin:8px 0 0;color:var(--muted)}
-#err{margin-top:14px;padding:10px 12px;border-radius:8px;background:#33290f;color:#ffc978;font-size:14px;white-space:pre-line}
+#err{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--warnbg);color:var(--warn);font-size:14px;white-space:pre-line}
 #desk{position:fixed;inset:0;background:#0b0f13;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
 #view{flex:1;position:relative;overflow:hidden;min-height:0;outline:none}
 #cv{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -47,11 +48,16 @@ input:focus-visible,button:focus-visible{outline:3px solid #56c7e4;outline-offse
 #wall{position:fixed;inset:0;z-index:5;overflow-y:auto;background:var(--bg);color:var(--ink);padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
 #wall header{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:18px}#wall header button{height:44px;padding:0 18px;border:1px solid var(--edge);border-radius:8px;background:var(--btn);font-size:15px}#wall p{margin:6px 0 12px;font-size:14px;color:var(--muted)}
 #wallG{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}.wt{padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);text-align:left;font-size:15px;color:var(--ink)}.wt span{display:block;position:relative;aspect-ratio:16/9;background:#0b0f13;border-radius:4px;overflow:hidden}.wt canvas{width:100%;height:100%;object-fit:contain;display:block}.wt i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;font-style:normal;color:#fff;background:#0b0f13cc}.wt i:empty{display:none}.wt b{display:block;padding:8px 4px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#look{display:flex;align-items:center;gap:6px;margin-top:18px;font-size:14px;color:var(--muted)}#look span{flex:1}#look button{height:40px;padding:0 12px;border:1px solid var(--edge);border-radius:8px;background:var(--btn);color:var(--ink)}#look button.on{background:var(--sel);border-color:var(--link)}
+#mg{position:fixed;inset:0;z-index:5;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+#mg header{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:18px}#mg header button{height:44px;padding:0 18px;border:1px solid var(--edge);border-radius:8px;background:var(--btn);font-size:15px}#mg .two{display:flex;gap:8px}#mg .two>*{flex:1;min-width:0}#mgS{margin:0;font-size:14px;color:var(--muted)}
+#mgL{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}.mc{flex:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.mc h3{margin:0;font-size:16px;display:flex;gap:8px;overflow-wrap:anywhere}.mc h3 span{margin-left:auto;font-weight:400;font-size:14px;color:var(--muted);white-space:nowrap}.mc h3 span.up{color:var(--ok)}
+.mc p{margin:6px 0 0;font-size:14px;color:var(--muted);overflow-wrap:anywhere}.mc p.hot{color:var(--link)}.mc p.bad{color:var(--bad)}.mc .two{margin-top:10px}.mc.new{border-color:var(--bad)}
 .pane{position:absolute;inset:0;z-index:4;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding:12px;gap:10px;touch-action:auto;user-select:text;-webkit-user-select:text}
 .pane header{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:18px}.pane header button{height:42px;padding:0 16px;border:1px solid var(--edge);border-radius:8px;background:var(--btn);font-size:15px}
-.pane p{margin:0;overflow-wrap:anywhere;font-size:14px;color:var(--muted)}.pane .two{display:flex;gap:8px}.pane .two>*{flex:1;min-width:0}.act{min-height:48px;border:1px solid var(--edge);border-radius:8px;background:var(--btn);font-size:15px;padding:6px 8px}.act.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.act.on{background:#164353;border-color:var(--link)}.act.warn{color:#ff9d94;border-color:#c5524b}
+.pane p{margin:0;overflow-wrap:anywhere;font-size:14px;color:var(--muted)}.pane .two{display:flex;gap:8px}.pane .two>*{flex:1;min-width:0}.act{min-height:48px;border:1px solid var(--edge);border-radius:8px;background:var(--btn);font-size:15px;padding:6px 8px}.act.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.act.on{background:var(--sel);border-color:var(--link)}.act.warn{color:var(--bad);border-color:#c5524b}
 .scroll{flex:1;min-height:0;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;-webkit-overflow-scrolling:touch}
-.it{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:8px 12px;border:0;border-bottom:1px solid #26303a;background:var(--card);text-align:left;font-size:15px}.it b{flex:1;min-width:0;font-weight:400;overflow-wrap:anywhere}.it.dir b{font-weight:600}.it small{color:var(--muted);white-space:nowrap}
+.it{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:8px 12px;border:0;border-bottom:1px solid var(--hair);background:var(--card);text-align:left;font-size:15px}.it b{flex:1;min-width:0;font-weight:400;overflow-wrap:anywhere}.it.dir b{font-weight:600}.it small{color:var(--muted);white-space:nowrap}
 #jobs{max-height:34%;overflow-y:auto;display:flex;flex-direction:column;gap:6px;flex:none}.job{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:14px;display:flex;align-items:center;gap:10px}.job span{flex:1;min-width:0;overflow-wrap:anywhere}.job button{height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff}
 #cTxt{flex:1;min-height:90px;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;resize:none;background:var(--field)}#cImg{flex:1;min-height:0;object-fit:contain;max-width:100%}
 #rPad{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}#rPad button{border:1px solid #465462;border-radius:14px;background:#27313b;color:#f1f5f8;font-size:20px;min-height:52px}#rPad button.big{background:var(--accent);border-color:#5bb0c9;font-weight:600;grid-row:span 2}#rPad button:active{background:#5bb0c9}
@@ -78,7 +84,11 @@ input:focus-visible,button:focus-visible{outline:3px solid #56c7e4;outline-offse
  <div id="err" role="alert" hidden></div>
  <div id="guide" hidden><b>加入主畫面</b><ol id="steps"></ol><p>打開後會直接看到「連線到…」，金鑰已經一起帶過去。請不要把這個圖示或網址分享給別人。</p>
   <button type="button" class="plain" id="copy">App 裡沒有電腦？按這裡複製設定</button><button type="button" class="plain" id="guideX">完成</button></div>
+<div id="look" role="group" aria-label="外觀"><span>外觀</span><button type="button" data-l="dark">深色</button><button type="button" data-l="light">淺色</button><button type="button" data-l="auto">跟隨手機</button></div>
 </form></div>
+<div id="mg" hidden><header><span id="mgT">管理後台</span><button type="button" id="mgX">返回</button></header>
+ <div class="two" id="mgTabs"><button class="act" data-m="pcs">電腦</button><button class="act" data-m="alerts">警示</button><button class="act" data-m="audit">紀錄</button></div>
+ <p id="mgS" role="status"></p><input id="mgQ" type="text" placeholder="搜尋人名、IP、檔名…" hidden><button type="button" class="act" id="mgN" hidden>開啟手機通知</button><div id="mgL"></div></div>
 <div id="wall" hidden><header>全部電腦<button type="button" id="wallX">返回</button></header><p>畫面約每秒更新一次。按一下就能操作那台電腦。</p><div id="wallG"></div></div>
 <div id="desk" hidden>
  <div id="view" tabindex="0" aria-label="遠端畫面"><canvas id="cv" width="1" height="1"></canvas>
@@ -106,13 +116,17 @@ input:focus-visible,button:focus-visible{outline:3px solid #56c7e4;outline-offse
  <div class="bar" id="keys" hidden></div>
  <div class="bar" id="tools">
   <button id="bKb">鍵盤</button><button id="bExt">延伸螢幕</button><button id="bQ">畫質</button><button id="bFile">檔案</button><button id="bClip">剪貼簿</button><button id="bRem">遙控器</button><button id="bMode">觸控板</button><button id="bRight">右鍵</button>
-  <button id="bFit">全圖</button><button id="bMon" hidden>螢幕 1</button><button id="bSnd">聲音</button>
+  <button id="bFit">全圖</button><button id="bMon" hidden>螢幕 1</button><button id="bSnd">聲音</button><button id="bCall" hidden>對講</button>
   <button id="bPow">電源</button><button id="bCtl" hidden>取得操作</button><button id="bEnd" class="stop">中斷</button>
  </div>
 </div>
 <script>
 "use strict";
 const DIRECT=/*DIRECT*/false;
+/* 外觀：畫面出現前就套用，才不會閃一下 */
+function look(v){try{v?localStorage.setItem("look",v):v=localStorage.getItem("look")||"dark"}catch{v=v||"dark"}const l=v==="light"||v==="auto"&&matchMedia("(prefers-color-scheme:light)").matches;
+ document.documentElement.dataset.th=l?"light":"dark";document.querySelector("meta[name=theme-color]").content=l?"#eef2f5":"#11161c";document.querySelectorAll("[data-l]").forEach(b=>{b.classList.toggle("on",b.dataset.l===v);b.setAttribute("aria-pressed",b.dataset.l===v)});return v}
+if(typeof document!=="undefined"&&document.documentElement){look();try{matchMedia("(prefers-color-scheme:light)").addEventListener("change",()=>look())}catch{}}
 /* ===== 加密（與電腦端相同的標準演算法；http 網頁不能用 crypto.subtle，所以自行實作） ===== */
 const C=(()=>{
 const te=new TextEncoder(),td=new TextDecoder();
@@ -205,6 +219,7 @@ if(typeof module!=="undefined")module.exports=C;
 "use strict";
 if(typeof document!=="undefined"&&document.getElementById("f"))(()=>{
 const $=i=>document.getElementById(i),{te,td,cat,hex,unhex}=C;
+document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>look(b.dataset.l));look();
 const store={get:k=>{try{return localStorage.getItem(k)||""}catch{return""}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 const frag=new URLSearchParams(location.hash.slice(1));if(location.hash)history.replaceState(null,"",location.pathname);
@@ -230,7 +245,7 @@ let pcs=[];try{pcs=JSON.parse(store.get("pcs")||"[]")}catch{}
 const savePcs=()=>{store.set("pcs",JSON.stringify(pcs));drawPcs();mirror()};
 function drawPcs(pw){$("toWall").hidden=DIRECT||pcs.length<2;$("saved").hidden=!pcs.length;$("byPw").hidden=!!pcs.length&&!pw;$("pcs").replaceChildren(...pcs.map(p=>{const d=document.createElement("div"),b=document.createElement("button"),x=document.createElement("button");
  d.className="pc";b.type=x.type="button";b.className="primary";b.textContent="連線到 "+p.name;b.onclick=()=>{initAudio();useKey(p)};x.className="plain";x.textContent="移除";x.setAttribute("aria-label","移除 "+p.name);
- x.onclick=()=>{if(confirm(`不再記住「${p.name}」？之後要重新掃描 QR 碼才能連線。`))drop(p)};d.append(b,x);return d}))}
+ x.onclick=()=>{if(confirm(`不再記住「${p.name}」？之後要重新掃描 QR 碼才能連線。`))drop(p)};d.append(b);if(p.boss){const m=document.createElement("button");m.type="button";m.className="plain";m.textContent="管理";m.setAttribute("aria-label",p.name+" 的管理後台");m.onclick=()=>mgOpen(p);d.append(m)}d.append(x);return d}))}
 const busy=on=>document.querySelectorAll("#saved button").forEach(b=>b.disabled=on);
 async function useKey(p,quiet){if(!DIRECT)$("code").value=p.id;const ok=await connect(false,p.key);
  if(!ok&&$("err").textContent.includes("密碼不正確")){drop(p);err(quiet?"":"電腦已不再記住這支裝置，請重新掃描電腦上的 QR 碼")}return ok}
@@ -239,11 +254,11 @@ $("other").onclick=()=>{$("byPw").hidden=!$("byPw").hidden};
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1,APP=!!navigator.standalone||matchMedia("(display-mode:standalone)").matches;
 if(!IOS){const l=document.createElement("link");l.rel="manifest";l.href="/app.webmanifest";document.head.append(l)}
 const gone=()=>{try{return JSON.parse(store.get("gone")||"[]")}catch{return[]}},drop=p=>{pcs=pcs.filter(q=>q!==p);store.set("gone",JSON.stringify([p.key.slice(0,12),...gone()].slice(0,40)));savePcs()};
-const pack=()=>btoa(String.fromCharCode(...te.encode(JSON.stringify({k:RK,c:$("code").value,n:$("nm").value,p:pcs.map(p=>[p.id,p.name,p.key,store.get("dev"+p.id)])})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const pack=()=>btoa(String.fromCharCode(...te.encode(JSON.stringify({k:RK,c:$("code").value,n:$("nm").value,p:pcs.map(p=>[p.id,p.name,p.key,store.get("dev"+p.id),p.boss?1:0])})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 function unpack(t){try{const m=JSON.parse(td.decode(Uint8Array.from(atob(t.trim().replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)))),g=gone();
   if(!DIRECT){if(!RK&&m.k){keepRk(String(m.k));rkForm(false)}if(!$("code").value&&m.c){$("code").value=m.c;store.set("code",m.c)}}
   if(!store.get("nm")&&m.n){store.set("nm",m.n);$("nm").value=m.n}
-  for(const[id,name,key,dev]of m.p)if(id&&key&&dev&&!g.includes(key.slice(0,12))&&!pcs.some(q=>q.id===id)){store.set("dev"+id,dev);pcs.push({id,name,key})}
+  for(const[id,name,key,dev,boss]of m.p)if(id&&key&&dev&&!g.includes(key.slice(0,12))&&!pcs.some(q=>q.id===id)){store.set("dev"+id,dev);pcs.push(boss?{id,name,key,boss:1}:{id,name,key})}
   savePcs();return true}catch{return false}}
 if(frag.get("a"))unpack(frag.get("a"));
 ready=(async()=>{if(!store.get("pcs")||!DIRECT&&!RK)try{const m=await Promise.race([idb("readonly",s=>s.get("all")),new Promise(r=>setTimeout(r,2000))]);if(m){if(m.g&&!store.get("gone"))store.set("gone",m.g);unpack(m.a)}}catch{}
@@ -268,7 +283,7 @@ async function upd(back){if(!VER||checking)return false;checking=true;let v="";
  checking=false;if(!/^[0-9a-f]{12}$/.test(v)||v===VER)return false;
  const u=ss.get("upd");if(u&&u.v===v&&Date.now()-u.t<120000)return false; /* 剛試過同一版，不要一直重新載入 */
  if(back){if(!S||!pcs.some(p=>p.id===S.id&&p.key===lastPw))return false;ss.set("back",{id:S.id,token,ext:extOn,t:Date.now()})}
- else if((S&&!S.L.done)||$("go").disabled||$("login").hidden||!$("guide").hidden||$("pw").value||["rk","pw","code","nm"].includes(document.activeElement&&document.activeElement.id))return false;
+ else if((S&&!S.L.done)||$("go").disabled||$("login").hidden||!$("guide").hidden||!$("mg").hidden||$("pw").value||["rk","pw","code","nm"].includes(document.activeElement&&document.activeElement.id))return false;
  ss.set("upd",{v,t:Date.now(),say:!back});location.reload();return true}
 /* 離開或重新整理時主動關閉，電腦才不會多留一條舊連線 */
 addEventListener("pagehide",()=>{if(S&&!S.L.done)try{S.L.send({t:"bye",why:""});S.L.w.close();S.L.pc&&S.L.pc.close()}catch{}});
@@ -332,7 +347,7 @@ addEventListener("load",async()=>{drawPcs();await ready;const u=ss.get("upd"),bk
   if(u&&u.say){ss.set("upd",{...u,say:false});const m="已自動更新到最新版";err(m);setTimeout(()=>{if($("err").textContent===m)err("")},5000)}else upd();return}
  const p=DIRECT?null:pcs.find(q=>q.id===frag.get("c"));if(p&&(await useKey(p,true)||!$("err").hidden&&$("err").textContent))return;
  $("byPw").hidden=false;$("pw").value=frag.get("p");await connect();if($("err").textContent.includes("密碼不正確")){$("pw").value="";err("這個 QR 碼已經過期，請重新掃描電腦上的 QR 碼")}});
-async function ended(why,lost){busy(false);const was=S&&S.live;clearInterval(S&&S.ping);$("go").disabled=false;$("go").textContent="連線";
+async function ended(why,lost){busy(false);callSet("");const was=S&&S.live;clearInterval(S&&S.ping);$("go").disabled=false;$("go").textContent="連線";
  if(was&&lost){for(let i=1;i<=8;i++){note(`網路中斷，正在重新連線…（第 ${i} 次）`);await new Promise(r=>setTimeout(r,2000));if(await upd(true))return;if(await connect(true))return}}
  extOn=false;$("bExt").classList.remove("on");$("qBox").hidden=true;$("bQ").classList.remove("on");$("tip").hidden=true;pane();fLost();$("desk").hidden=true;$("login").hidden=false;$("pw").value="";drawPcs();err(why||"連線已結束");setTimeout(upd,1500)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S&&S.live&&S.L.dead)S.L.end("連線中斷",true)});
@@ -367,7 +382,7 @@ function message(k,d){
  if(k===68){fData(d);return}
  if(k===67){clipImg(d.slice());return}
  if(k!==74)return;
- if(d.t==="start"){token=d.token;busy(false);if(d.key){lastPw=d.key;pcs=[{id:S.id,name:S.name,key:d.key},...pcs.filter(p=>p.id!==S.id)].slice(0,12);savePcs()}S.live=true;if(d.p2p&&!DIRECT&&window.RTCPeerConnection&&performance.now()>p2pNo)S.L.p2p();S.perms=d.perms;S.caps=new Set(d.caps||[]);S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
+ if(d.t==="start"){token=d.token;busy(false);if(d.key){lastPw=d.key;pcs=[{id:S.id,name:S.name,key:d.key,...((d.caps||[]).includes("mgmt")?{boss:1}:{})},...pcs.filter(p=>p.id!==S.id)].slice(0,12);savePcs()}S.live=true;if(d.p2p&&!DIRECT&&window.RTCPeerConnection&&performance.now()>p2pNo)S.L.p2p();S.perms=d.perms;S.caps=new Set(d.caps||[]);{const p=pcs.find(p=>p.id===S.id),b=S.caps.has("mgmt");if(p&&!!p.boss!==b){if(b)p.boss=1;else delete p.boss;savePcs()}}callSet("");$("bCall").hidden=!S.caps.has("call")||!(navigator.mediaDevices&&window.AudioWorkletNode);S.mons=d.monitors;$("login").hidden=true;$("desk").hidden=false;err("");
   $("go").textContent="連線";$("go").disabled=false;note(d.perms.input?"已連線到 "+S.name:"對方只開放觀看",2500);sndOn&&S.L.send({t:"audio",on:true});qSet(!!d.can_scale);S.ext=-1;$("bExt").hidden=!d.perms.input||!("can_ext"in d);$("bFile").hidden=!d.perms.file;$("bClip").hidden=!d.perms.clip;$("bRem").hidden=!d.perms.input;$("bPow").hidden=!d.perms.input||!S.caps.has("power");power({a:""});mons();fit();if(extOn||extWant){extWant=false;setTimeout(()=>extSend(true),600)}}
  else if(d.t==="waiting"){if(!$("saved").hidden)err("等待電腦按「允許」…")}
  else if(d.t==="monitors"){S.mons=d.list;S.mon=d.mon;S.ext="ext"in d?d.ext:-1;mons()}
@@ -381,6 +396,7 @@ function message(k,d){
  else if(d.t==="ctl"){S.me=d.me;$("bCtl").hidden=d.me||!S.perms.input;if(!d.me&&S.perms.input)note(d.who?`目前由「${d.who}」操作`:"目前沒有人操作，可按「取得操作」",4000)}
  else if(d.t==="cur"){if(!mine()){cur.x=d.x/65535;cur.y=d.y/65535;ptr()}}
  else if(d.t==="blocked")note(d.on?"電腦正在顯示系統安全畫面，請在電腦前處理":"")
+ else if(d.t==="call"){callSet(d.st);if(d.why)note(d.why,5000);else if(d.st==="on")note("已接通，可以說話了",3000)}
  else if(d.t==="chat")note(d.who+"："+d.text,8000)}
 let movedAt=0;const mine=()=>performance.now()-movedAt<400;
 async function frame(b){const v=new DataView(b.buffer),id=v.getUint32(0),w=v.getUint16(4),h=v.getUint16(6),n=v.getUint16(8);let p=10;const jobs=[];
@@ -559,9 +575,60 @@ function ink(e,st){penAt=performance.now();e.preventDefault();e.stopImmediatePro
 const isInk=e=>e.pointerType==="pen"&&S&&S.cw&&S.caps&&S.caps.has("ink");
 let AC=null,sndOn=false,next=0;function initAudio(){if(!AC&&window.AudioContext){AC=new AudioContext()}AC&&AC.state==="suspended"&&AC.resume()}
 $("bSnd").onclick=()=>{initAudio();if(!S.perms.audio){note("對方沒有開放聲音",2500);return}sndOn=!sndOn;$("bSnd").classList.toggle("on",sndOn);S.L.send({t:"audio",on:sndOn})};
-function play(d){if(!AC||!sndOn)return;const v=new DataView(d.buffer,d.byteOffset,d.length),n=d.length>>1,b=AC.createBuffer(1,n,24000),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=v.getInt16(i*2,true)/32768;
+function play(d){if(!AC||!sndOn&&calling!=="on")return;const v=new DataView(d.buffer,d.byteOffset,d.length),n=d.length>>1,b=AC.createBuffer(1,n,24000),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=v.getInt16(i*2,true)/32768;
  const s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);const now=AC.currentTime;if(next<now+.02||next>now+.5)next=now+.08;s.start(next);next+=n/24000}
-window.__state=()=>S&&{live:S.live,me:S.me,cw:S.cw,mon:S.mon,z,z0,vid:!!vd,ver:VER,direct:!!S.L.in};window.__ver=VER;
+/* 對講：先取得麥克風，對方按「接聽」後才開始送；瀏覽器會自己消除回音 */
+let calling="",mic=null,micN=null;
+const WK="registerProcessor('mic',class extends AudioWorkletProcessor{constructor(){super();this.a=[];this.p=0;this.s=0;this.n=0}process(i){const x=i[0][0];if(x){const k=24000/sampleRate;for(const v of x){this.s+=v;this.n++;this.p+=k;if(this.p>=1){this.p-=1;this.a.push(this.s/this.n);this.s=this.n=0;if(this.a.length===480){const o=new Int16Array(480);this.a.forEach((y,j)=>o[j]=Math.max(-1,Math.min(1,y))*32767);this.port.postMessage(o.buffer,[o.buffer]);this.a=[]}}}}return true}})";
+async function micOn(){mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(!AC.__mic){const u=URL.createObjectURL(new Blob([WK],{type:"text/javascript"}));await AC.audioWorklet.addModule(u);AC.__mic=true}
+ const s=AC.createMediaStreamSource(mic),n=micN=new AudioWorkletNode(AC,"mic",{numberOfOutputs:0});n.port.onmessage=e=>{if(calling==="on"&&S&&S.live&&S.L.wait<200000)S.L.bin(65,new Uint8Array(e.data))};s.connect(n);micN.src=s}
+function micOff(){if(micN){micN.src.disconnect();micN.port.onmessage=null;micN=null}if(mic){mic.getTracks().forEach(t=>t.stop());mic=null}}
+function callSet(st){const was=calling;calling=st==="ring"||st==="on"?st:"";$("bCall").textContent={ring:"等待接聽",on:"結束對講"}[calling]||"對講";$("bCall").classList.toggle("on",!!calling);if(!calling){micOff();if(was==="on"&&S&&S.live)note("對講已結束",2500)}}
+$("bCall").onclick=async()=>{if(calling){S.L.send({t:"call",on:false});return}initAudio();try{await micOn()}catch{micOff();note("無法使用麥克風，請在瀏覽器設定允許這個網站使用麥克風",6000);return}if(!S||!S.live){micOff();return}note("正在等對方按「接聽」…",5000);S.L.send({t:"call",on:true})};
+
+/* ===== 管理後台：連到管理主機，只看資料、不傳畫面 ===== */
+let mg=null;const mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+const ago=t=>{const s=Math.max(0,(mg&&mg.now||Date.now()/1000)-t);return!t?"從未連線":s<60?"剛剛":s<3600?Math.floor(s/60)+" 分鐘前":s<86400?Math.floor(s/3600)+" 小時前":Math.floor(s/86400)+" 天前"},when=t=>new Date(t*1000).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+function mgOpen(p){mgClose();const M=mg={on:true,p,tab:"pcs",view:null,rows:[]};$("mg").hidden=false;$("login").hidden=true;$("mgT").textContent=p.name+" 的管理後台";$("mgS").textContent="正在連線…";$("mgL").replaceChildren();$("mgQ").value="";mgTab("pcs");mgRun(M)}
+function mgClose(){if(mg){mg.on=false;clearInterval(mg.t);if(mg.L)mg.L.end("");mg=null}if(!$("mg").hidden){$("mg").hidden=true;$("login").hidden=false}}
+$("mgX").onclick=mgClose;
+async function mgRun(M){while(M.on){const L=M.L=new Link();let why="",stop=false;
+  try{await L.open(M.p.id);const h=await L.hello(M.p.key,$("nm").value.trim()||"瀏覽器");if(!M.on)break;
+   await new Promise(done=>{L.onend=w=>{why=why||w;done()};L.loop((k,d)=>{if(k!==74)return;
+     if(d.t==="start"){if(d.use!=="mgmt"){stop=true;why="電腦要先更新到 v4.0";L.send({t:"bye",why:""});L.end("");return}M.ok=true;mgAsk();M.t=setInterval(()=>{if(!document.hidden)L.send({t:"mg",op:"view"})},5000)}
+     else if(d.t==="waiting"){stop=true;why="電腦已不再記住這支裝置，請重新掃描 QR 碼";L.end("")}
+     else if(d.t==="mg")mgGot(d)});
+    L.send({t:"request",token:"",dev:store.get("dev"+h.id),kind:"web",mem:false,h264:false,use:"mgmt"})})}
+  catch(e){why=e.message;stop=why.includes("不正確")}
+  M.ok=false;clearInterval(M.t);L.done=true;try{L.w.close()}catch{}if(!M.on)return;
+  if(/沒有啟用|沒有操作權限/.test(why))stop=true;$("mgS").textContent=why.includes("密碼不正確")?"電腦已不再記住這支裝置，請重新掃描 QR 碼":why||"連線中斷";if(stop)return;
+  for(let i=0;i<5&&M.on;i++)await new Promise(r=>setTimeout(r,1000));if(M.on)$("mgS").textContent="正在重新連線…"}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&mg&&mg.L&&!mg.L.done){if(mg.L.dead)mg.L.end("連線中斷",true);else if(mg.ok)mgAsk()}});
+const mgSend=o=>{if(mg&&mg.ok)mg.L.send({t:"mg",...o})},mgAsk=()=>{mgSend({op:"view"});if(mg.tab==="audit")mgSend({op:"audit",q:$("mgQ").value.trim()})};
+function mgTab(t){mg.tab=t;document.querySelectorAll("[data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===t));$("mgQ").hidden=t!=="audit";$("mgN").hidden=t!=="alerts"||mgPushed();if(t==="audit"){$("mgL").replaceChildren(mk("p","muted","讀取中…"));mgSend({op:"audit",q:$("mgQ").value.trim()})}else mgDraw()}
+document.querySelectorAll("[data-m]").forEach(b=>{b.type="button";b.onclick=()=>mgTab(b.dataset.m)});let mgQt=0;$("mgQ").oninput=()=>{clearTimeout(mgQt);mgQt=setTimeout(()=>mgSend({op:"audit",q:$("mgQ").value.trim()}),400)};
+function mgGot(d){if(d.op==="view"){mg.view=d;mg.now=d.now;const on=d.pcs.filter(p=>p.on).length;$("mgS").textContent=d.err||`${d.pcs.length} 台電腦，${on} 台在線上`;document.querySelector("[data-m=alerts]").textContent=(n=>n?`警示（${n}）`:"警示")(d.alerts.filter(a=>!a.done).length);if(mg.tab!=="audit")mgDraw()}
+ else if(d.op==="audit"){mg.rows=d.more?mg.rows.concat(d.rows):d.rows;mg.more=d.rows.length===60;if(mg.tab==="audit")mgRows()}
+ else if(d.op==="res"){$("mgS").textContent=d.text;mg.keep=Date.now()}}
+function mgDraw(){const v=mg.view,L=$("mgL");if(!v){return}const y=L.scrollTop;
+ if(document.activeElement&&document.activeElement.tagName==="SELECT"&&L.contains(document.activeElement))return; /* 正在選電源動作，不要重畫 */
+ if(mg.tab==="pcs")L.replaceChildren(...v.pcs.map(p=>{const c=mk("div","mc"),h=mk("h3","",p.name),s=mk("span",p.on?"up":"",p.on?"● 在線上":"離線　"+ago(p.seen)),t=p.stat||{};h.append(s);c.append(h);
+   if(p.on){const l=(t.live||[]).filter(x=>x.u!=="mgmt");c.append(mk("p",l.length?"hot":"",l.length?"正在連線："+l.map(x=>`${x.n}（${Math.floor((mg.now-x.t)/60)} 分）`).join("、"):"沒有人連線"));
+    if(t.mem)c.append(mk("p","",`CPU ${t.cpu}%　記憶體 ${t.mem.p}%`+(t.temp?`　溫度 ${t.temp}°C`:"")));if(t.disks&&t.disks.length)c.append(mk("p","","剩餘空間　"+t.disks.map(x=>`${x.d}: ${Math.round(x.free)} GB`).join("　")));
+    const w=mk("div","two"),q=pcs.find(q=>q.id===p.code),b=mk("button","act"+(q?" main":""),q?"遙控":"用密碼遙控"),e=mk("select","act");b.type="button";b.onclick=()=>{initAudio();mgClose();if(q)useKey(q);else{$("code").value=p.code;$("byPw").hidden=false;$("pw").focus()}};
+    e.setAttribute("aria-label",p.name+" 的電源");e.append(...[["","電源…"],["lock","鎖定"],["sleep","睡眠"],["reboot","重新開機"],["off","關機"],["cancel","取消關機"]].map(([v,n])=>{const o=mk("option","",n);o.value=v;return o}));
+    e.onchange=()=>{const a=e.value,n=e.selectedOptions[0].textContent;e.value="";e.blur();if(a&&(a==="cancel"||a==="lock"||confirm(`要讓「${p.name}」${n}嗎？會先倒數 60 秒，那台電腦上可以取消。`)))mgSend({op:"power",pc:p.id,act:a})};
+    if(!(p.id==="self"&&!q)||q)w.append(b);w.append(e);c.append(w)}return c}));
+ else{const l=v.alerts.map(a=>{const c=mk("div","mc"+(a.done?"":" new"));c.append(mk("p",a.done?"":"bad",a.text),mk("p","",when(a.ts)+(a.done?"　已處理":"")));return c});if(v.alerts.some(a=>!a.done)){const b=mk("button","act","全部標成已處理");b.type="button";b.style.flex="none";b.onclick=()=>mgSend({op:"done"});l.unshift(b)}L.replaceChildren(...(l.length?l:[mk("p","muted","目前沒有警示。")]))}
+ L.scrollTop=y}
+function mgRows(){const l=mg.rows.map(a=>{const c=mk("div","mc"),h=mk("h3","",a.kind);h.append(mk("span","",when(a.ts)));c.append(h,mk("p","",[a.pc,a.who,a.ip].filter(Boolean).join("　")));if(a.text)c.append(mk("p","",a.text.slice(0,300)));return c});
+ if(mg.more){const b=mk("button","act","看更早的紀錄");b.type="button";b.style.flex="none";b.onclick=()=>mgSend({op:"audit",q:$("mgQ").value.trim(),before:mg.rows[mg.rows.length-1].ts});l.push(b)}$("mgL").replaceChildren(...(l.length?l:[mk("p","muted","沒有符合的紀錄。")]))}
+/* 通知：iPhone 要先加入主畫面才支援 */
+const mgPushed=()=>mg&&store.get("push")===mg.p.id&&window.Notification&&Notification.permission==="granted";
+$("mgN").onclick=async()=>{const M=mg,say=t=>$("mgS").textContent=t;if(!("serviceWorker"in navigator)||!window.PushManager){say(IOS&&!APP?"iPhone 要先「加入主畫面」，再從主畫面的 App 打開，才能收通知":"這個瀏覽器不支援通知");return}if(!M||!M.view||!M.view.key){say("還沒連上管理主機，請稍後再試");return}
+ try{if(await Notification.requestPermission()!=="granted"){say("沒有允許通知。請到手機的設定開啟這個網站的通知。");return}say("正在開啟…");const g=await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;const o=await g.pushManager.getSubscription();if(o)await o.unsubscribe();
+  const s=await g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(M.view.key.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))}),j=s.toJSON();if(mg!==M)return;mgSend({op:"push",sub:{e:j.endpoint,p:j.keys.p256dh,a:j.keys.auth}});store.set("push",M.p.id);$("mgN").hidden=true}catch(e){say("無法開啟通知："+e.message)}};
+window.__state=()=>S&&{live:S.live,me:S.me,cw:S.cw,mon:S.mon,z,z0,vid:!!vd,ver:VER,direct:!!S.L.in,calling};window.__ver=VER;
 })();
 </script>
 </body>

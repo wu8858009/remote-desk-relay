@@ -114,7 +114,7 @@ async def handler(ws):
 
 
 FILES = {"/": ("web.html", "text/html; charset=utf-8"), "/icon.png": ("icon.png", "image/png"),
-         "/app.webmanifest": ("app.webmanifest", "application/manifest+json")}
+         "/app.webmanifest": ("app.webmanifest", "application/manifest+json"), "/sw.js": ("sw.js", "text/javascript; charset=utf-8")}
 
 
 def web_ver(html):
