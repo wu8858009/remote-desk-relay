@@ -210,15 +210,24 @@ const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 const frag=new URLSearchParams(location.hash.slice(1));if(location.hash)history.replaceState(null,"",location.pathname);
 $("relayBox").hidden=DIRECT;
 /* 中繼金鑰與代碼：一拿到就記住，不必等連線成功；重新整理、中繼更新後都還在 */
+/* 手機瀏覽器會清掉網頁存的資料，所以另外留兩份：這支裝置的 IndexedDB（全部設定），和伺服器發的 Cookie（只能取回中繼金鑰） */
+const idb=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open("rdesk",1);o.onupgradeneeded=()=>o.result.createObjectStore("s");o.onerror=()=>no(o.error);o.onsuccess=()=>{const d=o.result,t=d.transaction("s",mode),r=f(t.objectStore("s"));t.oncomplete=()=>{d.close();ok(r.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}}});
+const keepApi=async v=>{try{const c=new AbortController(),t=setTimeout(()=>c.abort(),6000),r=await fetch("/keep",{cache:"no-store",headers:{"X-Keep":encodeURIComponent(v)},signal:c.signal}),x=r.ok?await r.text():"";clearTimeout(t);return x}catch{return""}};
+let ready=null,mirT=0,kept="";
+const mirror=()=>{clearTimeout(mirT);mirT=setTimeout(async()=>{try{await ready;if(RK||pcs.length)await idb("readwrite",s=>s.put({a:pack(),g:store.get("gone")},"all"))}catch{}},50)};
+/* 中繼收下金鑰＝確定是對的 */
+const goodRk=()=>{if(kept===RK)return;kept=RK;store.set("rk",RK);store.set("rkg",RK);mirror();keepApi(RK);try{navigator.storage.persist().catch(()=>{})}catch{}};
+/* 金鑰不對時換回之前確定能用的；沒有就回傳 false */
+async function fixRk(){const bad=RK;let g=store.get("rkg");if(g===bad){store.set("rkg","");g=""}g=g||await keepApi("get");if(!g||g===bad)return false;keepRk(g);rkForm(false);return true}
 let RK=(frag.get("k")||store.get("rk")).trim();
-const keepRk=v=>{RK=v.trim();if(RK)store.set("rk",RK)},rkForm=on=>{$("rkBox").hidden=!on;$("rkOk").hidden=on;if(on)$("rk").value=""};
+const keepRk=v=>{RK=v.trim();if(RK)store.set("rk",RK);mirror()},rkForm=on=>{$("rkBox").hidden=!on;$("rkOk").hidden=on;if(on)$("rk").value=""};
 if(!DIRECT){$("code").value=frag.get("c")||store.get("code");if(frag.get("c"))store.set("code",frag.get("c"));if(RK)keepRk(RK);rkForm(!RK);
- $("rk").oninput=()=>{if($("rk").value.trim())keepRk($("rk").value)};$("code").onchange=()=>store.set("code",$("code").value);$("rkNew").onclick=()=>{rkForm(true);$("rk").focus()}}
+ $("rk").oninput=()=>{const v=$("rk").value.trim();if(v.length>=12)keepRk(v);else if(store.get("rkg"))keepRk(store.get("rkg"))};$("code").onchange=()=>store.set("code",$("code").value);$("rkNew").onclick=()=>{rkForm(true);$("rk").focus()}}
 $("nm").value=store.get("nm")||(/iPhone/.test(navigator.userAgent)?"iPhone":/iPad/.test(navigator.userAgent)?"iPad":/Android/.test(navigator.userAgent)?"Android 手機":"瀏覽器");
 let S=null,token="",lastPw="";
 /* 連線過的電腦：[{id,name,key}]，金鑰是電腦在「允許」時發給這支裝置的 */
 let pcs=[];try{pcs=JSON.parse(store.get("pcs")||"[]")}catch{}
-const savePcs=()=>{store.set("pcs",JSON.stringify(pcs));drawPcs()};
+const savePcs=()=>{store.set("pcs",JSON.stringify(pcs));drawPcs();mirror()};
 function drawPcs(pw){$("toWall").hidden=DIRECT||pcs.length<2;$("saved").hidden=!pcs.length;$("byPw").hidden=!!pcs.length&&!pw;$("pcs").replaceChildren(...pcs.map(p=>{const d=document.createElement("div"),b=document.createElement("button"),x=document.createElement("button");
  d.className="pc";b.type=x.type="button";b.className="primary";b.textContent="連線到 "+p.name;b.onclick=()=>{initAudio();useKey(p)};x.className="plain";x.textContent="移除";x.setAttribute("aria-label","移除 "+p.name);
  x.onclick=()=>{if(confirm(`不再記住「${p.name}」？之後要重新掃描 QR 碼才能連線。`))drop(p)};d.append(b,x);return d}))}
@@ -237,6 +246,8 @@ function unpack(t){try{const m=JSON.parse(td.decode(Uint8Array.from(atob(t.trim(
   for(const[id,name,key,dev]of m.p)if(id&&key&&dev&&!g.includes(key.slice(0,12))&&!pcs.some(q=>q.id===id)){store.set("dev"+id,dev);pcs.push({id,name,key})}
   savePcs();return true}catch{return false}}
 if(frag.get("a"))unpack(frag.get("a"));
+ready=(async()=>{if(!store.get("pcs")||!DIRECT&&!RK)try{const m=await Promise.race([idb("readonly",s=>s.get("all")),new Promise(r=>setTimeout(r,2000))]);if(m){if(m.g&&!store.get("gone"))store.set("gone",m.g);unpack(m.a)}}catch{}
+ if(!DIRECT&&!RK){const k=await keepApi("get");if(k&&!RK){keepRk(k);rkForm(false)}}})();
 let ask=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e});
 $("toApp").hidden=APP;$("paste").hidden=!APP;
 $("toApp").onclick=async()=>{if(ask){ask.prompt();await ask.userChoice;ask=null;return}
@@ -273,7 +284,7 @@ class Link{
  constructor(){this.buf=[];this.len=0;this.want=null;this.tx=0;this.rx=0;this.done=false}
  open(code){return new Promise((ok,no)=>{const w=this.w=new WebSocket(location.origin.replace(/^http/,"ws")+"/ws");w.binaryType="arraybuffer";
   w.onopen=()=>{if(DIRECT)ok();else w.send(JSON.stringify({role:"join",key:RK,code:(code||$("code").value).replace(/\D/g,"")}))};
-  w.onmessage=e=>{if(typeof e.data==="string"){const m=JSON.parse(e.data);m.ok?ok():no(Error(m.error||"中繼伺服器拒絕連線"));return}this.push(new Uint8Array(e.data))};
+  w.onmessage=e=>{if(typeof e.data==="string"){const m=JSON.parse(e.data);if(!DIRECT&&!/金鑰/.test(m.error||""))goodRk();m.ok?ok():no(Error(m.error||"中繼伺服器拒絕連線"));return}this.push(new Uint8Array(e.data))};
   w.onerror=()=>no(Error("連不上電腦，請確認在同一個網路，或中繼伺服器是否正常"));w.onclose=()=>{no(Error("連線已關閉"));this.end("連線中斷",true)}})}
  push(b){this.buf.push(b);this.len+=b.length;this.pump()}
  pump(){if(this.want&&this.len>=this.want.n){const w=this.want;this.want=null;w.ok(this.take(w.n))}}
@@ -312,11 +323,11 @@ async function connect(re,key){if(!re)err("");lastErr="";busy(true);if(key)note2
   let dev=store.get("dev"+h.id);if(!dev){dev=hex(rnd(32));store.set("dev"+h.id,dev)}
   S={L,perms:{},me:false,mons:[],mon:0,cw:0,ch:0,name:h.name,id:h.id,q:Promise.resolve(),live:false};L.onend=ended;L.loop(message);L.send({t:"request",token,dev,kind:"web",mem:true,h264:VID});
   S.ping=setInterval(()=>L.send({t:"ping",ts:performance.now()}),3000);if(!key)$("go").textContent="等待電腦按「允許」…";return true
- }catch(e){lastErr=e.message;L.done=true;try{L.w.close()}catch{}busy(false);if(!re){err(e.message);if(!DIRECT&&e.message.includes("金鑰不正確")){$("byPw").hidden=false;rkForm(true)}}$("go").disabled=false;$("go").textContent="連線";return false}}
+ }catch(e){lastErr=e.message;L.done=true;try{L.w.close()}catch{}if(!DIRECT&&e.message.includes("金鑰不正確")&&await fixRk())return connect(re,key);busy(false);if(!re){err(e.message);if(!DIRECT&&e.message.includes("金鑰不正確")){$("byPw").hidden=false;rkForm(true)}}$("go").disabled=false;$("go").textContent="連線";return false}}
 $("f").onsubmit=e=>{e.preventDefault();initAudio();connect()};
 /* 掃 QR 碼進來：密碼在網址 # 後面（不會送到伺服器），直接連線 */
 addEventListener("hashchange",()=>{if(location.hash.length>1&&!location.hash.startsWith("#a="))location.reload()});
-addEventListener("load",async()=>{drawPcs();const u=ss.get("upd"),bk=ss.get("back");ss.set("back",null);
+addEventListener("load",async()=>{drawPcs();await ready;const u=ss.get("upd"),bk=ss.get("back");ss.set("back",null);
  if(!frag.get("p")){if(bk&&Date.now()-bk.t<120000){resume(bk);return}
   if(u&&u.say){ss.set("upd",{...u,say:false});const m="已自動更新到最新版";err(m);setTimeout(()=>{if($("err").textContent===m)err("")},5000)}else upd();return}
  const p=DIRECT?null:pcs.find(q=>q.id===frag.get("c"));if(p&&(await useKey(p,true)||!$("err").hidden&&$("err").textContent))return;

@@ -11,6 +11,7 @@ import os
 import secrets
 import sys
 import time
+import urllib.parse
 from http import HTTPStatus
 
 from websockets.asyncio.server import serve
@@ -26,8 +27,8 @@ waiting = {}        # sid → Future(被控端資料連線)
 fails = {}          # ip → [次數, 時間]
 
 
-def client_ip(ws):
-    fwd = ws.request.headers.get("X-Forwarded-For", "")
+def client_ip(ws, req=None):
+    fwd = (req or ws.request).headers.get("X-Forwarded-For", "")
     return (fwd.split(",")[0].strip() or str(ws.remote_address[0]))[:45]
 
 
@@ -121,9 +122,35 @@ def web_ver(html):
     return hashlib.sha256(html).hexdigest()[:12].encode()
 
 
+def keep(conn, req):
+    """手機忘記金鑰時的備份：金鑰驗證過就發一個只有伺服器讀得到的 Cookie，之後憑它取回。
+    瀏覽器會定期清掉網頁自己存的資料，但不會清這種 Cookie；換 RELAY_KEY 後舊 Cookie 自動失效。"""
+    tok = hmac.new(KEY.encode(), b"rdesk-keep-v1", hashlib.sha256).hexdigest()
+    give, ip = urllib.parse.unquote(req.headers.get("X-Keep", "")), client_ip(conn, req)
+    jar = [c.strip() for c in req.headers.get("Cookie", "").split(";")]
+    f = fails.get(ip)
+    out = {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}
+    body = b""
+    if f and f[0] >= 10 and time.time() - f[1] < 600:
+        pass
+    elif give == "get":
+        if any(hmac.compare_digest(c.encode(), b"rk=" + tok.encode()) for c in jar):
+            body = KEY.encode()
+    elif give and hmac.compare_digest(give.encode(), KEY.encode()):
+        https = req.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https"
+        out["Set-Cookie"] = f"rk={tok}; Path=/; Max-Age=34560000; HttpOnly; SameSite=Strict" + ("; Secure" if https else "")
+        body = b"ok"
+    elif give:
+        fails[ip] = [(f[0] if f and time.time() - f[1] < 600 else 0) + 1, time.time()]
+    out["Content-Length"] = str(len(body))
+    return Response(HTTPStatus.OK, "OK", Headers(out), body)
+
+
 def page(conn, req):
     if req.path.split("?")[0] == "/ws":
         return None
+    if req.path.split("?")[0] == "/keep":
+        return keep(conn, req)
     if req.path.split("?")[0] == "/health":
         body, kind = b"ok", "text/plain"
     elif req.path.split("?")[0] == "/ver":
